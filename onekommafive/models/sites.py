@@ -162,6 +162,10 @@ class SiteDetails:
     dynamic_pulse_compatible: bool
     """True when the site is compatible with the Dynamic Pulse tariff."""
 
+    address_name: str | None
+    """Optional address label (e.g. company name on the site). ``None``
+    on consumer accounts."""
+
     address_line1: str | None
     address_line2: str | None
     address_zip_code: str | None
@@ -216,11 +220,36 @@ class SiteDetails:
 
     grid_connection_point_phases: int | None
     """Number of phases of the grid connection (typically ``3`` for a
-    standard German household). ``None`` when the API returns null."""
+    standard German household). ``None`` when the API returns null.
+
+    The 2026-12 backend rollout moved the field into
+    ``physicalAttributes.gridConnectionPointPhases``. The reader keeps
+    the legacy top-level fallback so older payloads still populate."""
 
     max_current_per_phase_ampere: float | None
     """Maximum current per phase in **amperes** (typical residential values:
-    ``32``, ``63``, ``80``). ``None`` when the API returns null."""
+    ``32``, ``63``, ``80``). ``None`` when the API returns null. Moved
+    into ``physicalAttributes`` by the 2026-12 rollout; the reader
+    falls back to the legacy top-level field."""
+
+    has_third_party_smart_meter: bool | None
+    """Whether a third-party smart meter is registered at this site."""
+
+    third_party_smart_meter_meter_id: str | None
+    """Identifier of the third-party smart meter (``None`` if absent)."""
+
+    third_party_smart_meter_deleted_at: str | None
+    """ISO-8601 timestamp when the third-party smart meter was removed."""
+
+    third_party_smart_meter_market_location_id: str | None
+    """Market location ID (Marktlokations-ID) of the third-party smart meter."""
+
+    regional_identifier: str | None
+    """Opaque regional identifier assigned by the API; unused today."""
+
+    source: str | None
+    """Source tag describing how the site was onboarded (e.g.
+    sales channel). Observed as ``null`` on existing accounts."""
 
     created_at: str | None
     updated_at: str | None
@@ -230,13 +259,16 @@ class SiteDetails:
     installation date — sensitive pairing data, hence kept as a dict)."""
 
     physical_attributes: dict[str, Any] | None
-    """Site-level physical attributes as delivered by the API."""
+    """Site-level physical attributes as delivered by the API. Carries
+    the canonical values for :attr:`grid_connection_point_phases` and
+    :attr:`max_current_per_phase_ampere` since the 2026-12 rollout."""
 
     raw: dict[str, Any] = field(repr=False)
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "SiteDetails":
         customer_data = data.get("customer")
+        physical = data.get("physicalAttributes") or {}
         return cls(
             id=data["id"],
             name=data.get("siteName"),
@@ -248,6 +280,7 @@ class SiteDetails:
             ems_state=data.get("emsState"),
             ems_state_reasons=list(data.get("emsStateReasons") or []),
             dynamic_pulse_compatible=bool(data.get("dynamicPulseCompatible")),
+            address_name=data.get("addressName"),
             address_line1=data.get("addressLine1"),
             address_line2=data.get("addressLine2"),
             address_zip_code=data.get("addressZipCode"),
@@ -275,8 +308,24 @@ class SiteDetails:
                 bool(data["impactedByEnwg"]) if "impactedByEnwg" in data else None
             ),
             emp_reference_id=data.get("empReferenceId"),
-            grid_connection_point_phases=data.get("gridConnectionPointPhases"),
-            max_current_per_phase_ampere=data.get("maxCurrentPerPhaseAmpere"),
+            grid_connection_point_phases=physical.get("gridConnectionPointPhases")
+            if "gridConnectionPointPhases" in physical
+            else data.get("gridConnectionPointPhases"),
+            max_current_per_phase_ampere=physical.get("maxCurrentPerPhaseAmpere")
+            if "maxCurrentPerPhaseAmpere" in physical
+            else data.get("maxCurrentPerPhaseAmpere"),
+            has_third_party_smart_meter=(
+                bool(data["hasThirdPartySmartMeter"])
+                if data.get("hasThirdPartySmartMeter") is not None
+                else None
+            ),
+            third_party_smart_meter_meter_id=data.get("thirdPartySmartMeterMeterId"),
+            third_party_smart_meter_deleted_at=data.get("thirdPartySmartMeterDeletedAt"),
+            third_party_smart_meter_market_location_id=data.get(
+                "thirdPartySmartMeterMarketLocationId"
+            ),
+            regional_identifier=data.get("regionalIdentifier"),
+            source=data.get("source"),
             created_at=data.get("createdAt"),
             updated_at=data.get("updatedAt"),
             emp_details=data.get("empDetails"),
@@ -361,6 +410,15 @@ class SiteSystemInfo:
     enrolled. Carries both the module slug and the enrolment's
     ``validFromDate``."""
 
+    feed_in_payment: Any | None
+    """Feed-in payment status for the site.
+
+    Observed as ``null`` on a Dynamic-Pulse-active account in the
+    2026-12 backend rollout. Payload shape is unknown until a
+    non-null example turns up; kept as ``Any`` so the SDK does not
+    constrain the response.
+    """
+
     raw: dict[str, Any] = field(repr=False)
     """The complete raw API response."""
 
@@ -373,5 +431,6 @@ class SiteSystemInfo:
             enwg14a_module=(
                 Enwg14aModule.from_dict(module_data) if module_data else None
             ),
+            feed_in_payment=data.get("feedInPayment"),
             raw=data,
         )

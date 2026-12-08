@@ -17,7 +17,7 @@ from .customer import Customer
 from .ems import EmsManualDevice, EmsSettings
 from .energy import EnergyData, EnergySlot, HeartbeatSavings
 from .ev import ChargingMode, Wallbox
-from .live import LiveOverview
+from .live import LiveEvCharger, LiveHeatPump, LiveOverview
 from .meta import SupportedVersions, VersionInfo
 from .notifications import (
     Notification,
@@ -26,7 +26,13 @@ from .notifications import (
     NotificationsList,
 )
 from .optimizations import OptimizationEvent, OptimizationEvents, SelfSufficiencyEvents
-from .prices import ComparisonPrice, MarketPrices, PriceCustomizations, PriceGuarantee
+from .prices import (
+    ComparisonPrice,
+    DayCostBreakdown,
+    MarketPrices,
+    PriceCustomizations,
+    PriceGuarantee,
+)
 from .sites import (
     Asset,
     Enwg14aModule,
@@ -53,6 +59,7 @@ __all__ = [
     "ComparisonPrice",
     "ConnectedSystem",
     "Customer",
+    "DayCostBreakdown",
     "DeviceGateway",
     "EmsManualDevice",
     "EmsSettings",
@@ -65,6 +72,8 @@ __all__ = [
     "HeartbeatPriceWindow",
     "HeartbeatSavings",
     "ImpactOverview",
+    "LiveEvCharger",
+    "LiveHeatPump",
     "LiveOverview",
     "MarketPrices",
     "MonthlyTradingSavings",

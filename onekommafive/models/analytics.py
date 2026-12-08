@@ -167,6 +167,11 @@ class HeartbeatAiSummary:
     strategy in the window, in EUR (from ``peakPriceAvoided.gridChargingCost``).
     Net saving = :attr:`peak_price_avoided_eur` = grid - battery."""
 
+    comparison_price_eur_per_kwh: float | None
+    """Reference tariff the backend compares the Heartbeat price against,
+    in EUR/kWh. Mapped from the top-level ``comparisonPrice`` rate node
+    added in the 2026-12 rollout. ``None`` when the API omits the field."""
+
     raw: dict[str, Any] = field(repr=False)
 
     @classmethod
@@ -192,6 +197,7 @@ class HeartbeatAiSummary:
             heartbeat_price_eur_per_kwh=_amount(hbp.get("price")),
             peak_price_avoided_eur=_amount(ppa.get("priceAvoided")),
             peak_battery_charging_cost_eur=_amount(ppa.get("batteryChargingCost")),
+            comparison_price_eur_per_kwh=_rate(data.get("comparisonPrice")),
             peak_grid_charging_cost_eur=_amount(ppa.get("gridChargingCost")),
             raw=data,
         )

@@ -5,6 +5,41 @@ from typing import Any
 
 
 @dataclass
+class LiveEvCharger:
+    """Per-EV-charger snapshot from ``summaryCards.evChargers[]``.
+
+    The 2026-12 backend rollout added per-device cards alongside the
+    existing ``liveHeroView.evChargersAggregated`` total so a
+    multi-wallbox site can show each box individually.
+    """
+
+    appliance_id: str | None
+    """Wallbox UUID matching ``Wallbox.id``."""
+
+    power: float | None
+    """Instantaneous charging power in W."""
+
+    current_soc: float | None
+    """Latest reported state-of-charge as a decimal 0–1, or ``None``
+    when no vehicle SoC is available."""
+
+    power_source: str | None
+    """Energy source tag the backend attributes the current charging to
+    (e.g. ``"PV"`` or ``"GRID"``). ``None`` when idle."""
+
+
+@dataclass
+class LiveHeatPump:
+    """Per-heat-pump snapshot from ``summaryCards.heatPumps[]``."""
+
+    appliance_id: str | None
+    """Heat-pump UUID."""
+
+    power: float | None
+    """Instantaneous power draw in W."""
+
+
+@dataclass
 class LiveOverview:
     """Real-time energy overview for a system.
 
@@ -55,6 +90,29 @@ class LiveOverview:
     acs_power: float | None
     """Aggregated air-conditioner power, in W."""
 
+    acs_power_direct: float | None
+    """Direct AC power draw in W, as reported under
+    ``liveHeroView.acsAggregated.powerDirect`` since the 2026-12 rollout.
+    ``None`` when the API omits the field (no AC installed)."""
+
+    heat_pumps_power_external: float | None
+    """External heat-pump power reading in W, as reported under
+    ``heatPumpsAggregated.powerExternal`` (e.g. supplementary meter).
+    ``None`` when absent."""
+
+    pv_production_external: float | None
+    """External PV production reading in W, as reported under
+    ``summaryCards.photovoltaic.productionExternal`` (supplementary
+    inverter). ``None`` when absent."""
+
+    ev_chargers: list[LiveEvCharger]
+    """Per-wallbox snapshots (power, SoC, source). Empty when no
+    wallbox is registered or the API omits the list."""
+
+    heat_pumps: list[LiveHeatPump]
+    """Per-heat-pump snapshots. Empty when no heat pump is registered
+    or the API omits the list."""
+
     raw: dict[str, Any] = field(repr=False)
 
     @classmethod
@@ -92,6 +150,38 @@ class LiveOverview:
         def _power(node: dict[str, Any] | None) -> float | None:
             return (node or {}).get("power", {}).get("value") if node else None
 
+        def _value(node: dict[str, Any] | None) -> float | None:
+            return (node or {}).get("value") if node else None
+
+        acs_agg = hero.get("acsAggregated") or {}
+        acs_direct = _value(acs_agg.get("powerDirect"))
+
+        heat_pumps_agg_cards = cards.get("heatPumpsAggregated") or {}
+        heat_pumps_power_external = _value(heat_pumps_agg_cards.get("powerExternal"))
+
+        photovoltaic = cards.get("photovoltaic") or {}
+        pv_production_external = _value(photovoltaic.get("productionExternal"))
+
+        ev_cards = cards.get("evChargers") or []
+        ev_chargers = [
+            LiveEvCharger(
+                appliance_id=card.get("applianceId"),
+                power=_value(card.get("power") or {}),
+                current_soc=card.get("currentSoc"),
+                power_source=card.get("powerSource"),
+            )
+            for card in ev_cards
+        ]
+
+        hp_cards = cards.get("heatPumps") or []
+        heat_pumps = [
+            LiveHeatPump(
+                appliance_id=card.get("applianceId"),
+                power=_value(card.get("power") or {}),
+            )
+            for card in hp_cards
+        ]
+
         return cls(
             timestamp=data.get("timestamp"),
             status=data.get("status"),
@@ -107,5 +197,10 @@ class LiveOverview:
             ev_chargers_power=_power(hero.get("evChargersAggregated")),
             heat_pumps_power=_power(hero.get("heatPumpsAggregated")),
             acs_power=_power(hero.get("acsAggregated")),
+            acs_power_direct=acs_direct,
+            heat_pumps_power_external=heat_pumps_power_external,
+            pv_production_external=pv_production_external,
+            ev_chargers=ev_chargers,
+            heat_pumps=heat_pumps,
             raw=data,
         )

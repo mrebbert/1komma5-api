@@ -227,6 +227,7 @@ def make_system_info_data(
     return {
         "availability": availability,
         "enwg14aModule": module,
+        "feedInPayment": None,
     }
 
 
@@ -342,7 +343,10 @@ def make_live_overview_data() -> dict:
                 "power": {"value": 800.0, "unit": "W"},
                 "powerExternal": None,
             },
-            "acsAggregated": {"power": {"value": 200.0, "unit": "W"}},
+            "acsAggregated": {
+                "power": {"value": 200.0, "unit": "W"},
+                "powerDirect": {"value": 150.0, "unit": "W"},
+            },
         },
         "summaryCards": {
             "grid": {"power": {"value": 0.0, "unit": "W"}},
@@ -353,10 +357,29 @@ def make_live_overview_data() -> dict:
                 },  # positive = discharging in API convention
                 "stateOfCharge": 0.725,
             },
-            "photovoltaic": {"production": {"value": 2500.0, "unit": "W"}},
+            "photovoltaic": {
+                "production": {"value": 2500.0, "unit": "W"},
+                "productionExternal": None,
+            },
             "household": {"power": {"value": 1900.0, "unit": "W"}},
-            "evChargers": [],
-            "heatPumps": [],
+            "evChargers": [
+                {
+                    "applianceId": "wb-0001-0000-0000-0000-000000000001",
+                    "power": {"value": 100.0, "unit": "W"},
+                    "currentSoc": 0.63,
+                    "powerSource": "PV",
+                }
+            ],
+            "heatPumps": [
+                {
+                    "applianceId": "hp-0001-0000-0000-0000-000000000001",
+                    "power": {"value": 800.0, "unit": "W"},
+                }
+            ],
+            "heatPumpsAggregated": {
+                "power": {"value": 800.0, "unit": "W"},
+                "powerExternal": None,
+            },
             "acs": [],
         },
     }
@@ -460,6 +483,22 @@ def make_price_data() -> dict:
         "gridCostsTotal": {
             "price": {"amount": "0.1637", "currency": "EUR"},
             "unit": "kWh",
+        },
+        "dayTotals": {
+            "supplyCostTotal": {
+                "withoutVat": {"amount": "4.24", "currency": "EUR"},
+                "withVat": {"amount": "5.05", "currency": "EUR"},
+                "withGridCost": {"amount": "7.72", "currency": "EUR"},
+                "withGridCostAndVat": {"amount": "9.19", "currency": "EUR"},
+                "withGridFees": {"amount": "6.05", "currency": "EUR"},
+                "withLevies": {"amount": "7.03", "currency": "EUR"},
+            },
+            "feedInEarningsTotal": {
+                "withoutVat": {"amount": "0", "currency": "EUR"},
+                "withVat": {"amount": "0", "currency": "EUR"},
+                "withGridCost": None,
+                "withGridCostAndVat": None,
+            },
         },
     }
 
@@ -716,8 +755,13 @@ def make_site_details_data() -> dict:
         "electricityContractActive": True,
         "impactedByEnwg": False,
         "empReferenceId": "emp-ref-0001",
-        "gridConnectionPointPhases": 3,
-        "maxCurrentPerPhaseAmpere": 63.0,
+        "addressName": None,
+        "hasThirdPartySmartMeter": None,
+        "thirdPartySmartMeterMeterId": None,
+        "thirdPartySmartMeterDeletedAt": None,
+        "thirdPartySmartMeterMarketLocationId": None,
+        "regionalIdentifier": "ri-0001",
+        "source": None,
         "empDetails": {
             "empConnectionId": "gw-0001-0000-0000-0000-000000000001",
             "empConfigurationId": "cfg-0001-0000-0000-0000-000000000001",
@@ -725,7 +769,10 @@ def make_site_details_data() -> dict:
             "startCode": "0000000000000000",
             "installationDate": "2025-01-24",
         },
-        "physicalAttributes": {},
+        "physicalAttributes": {
+            "gridConnectionPointPhases": 3,
+            "maxCurrentPerPhaseAmpere": 63.0,
+        },
     }
 
 
@@ -824,7 +871,14 @@ def make_notifications_data() -> dict:
 
 
 def make_notification_settings_data() -> dict:
-    """Return a /systems/{id}/users/{uid}/notifications/settings v1 response payload."""
+    """Return a /systems/{id}/users/{uid}/notifications/settings v1 response payload.
+
+    Includes every notification category the API currently returns, so the
+    test exercises the mapping of the 2026-12 additions
+    (``ENERGY_MARKET_LOWER_TARGET_REACHED``, ``ENERGY_MARKET_UPPER_TARGET_REACHED``,
+    ``EV_DYNAMIC_PULSE``, ``SYSTEM_DATA_COLLECTION_ENDED``) alongside the
+    long-standing ones.
+    """
     return {
         "langCode": "de",
         "settings": {
@@ -844,6 +898,22 @@ def make_notification_settings_data() -> dict:
                     "personalizations": {},
                 }
             ],
+            "ENERGY_MARKET_LOWER_TARGET_REACHED": [
+                {
+                    "subscriptionId": "sub-0003-0000-0000-0000-000000000003",
+                    "channels": {"app": True, "push": True, "email": False},
+                    "personalizations": {},
+                }
+            ],
+            "ENERGY_MARKET_UPPER_TARGET_REACHED": [
+                {
+                    "subscriptionId": "sub-0004-0000-0000-0000-000000000004",
+                    "channels": {"app": True, "push": True, "email": False},
+                    "personalizations": {},
+                }
+            ],
+            "EV_DYNAMIC_PULSE": [],
+            "SYSTEM_DATA_COLLECTION_ENDED": [],
         },
     }
 
@@ -1203,6 +1273,7 @@ def make_heartbeat_prices_data() -> dict:
             module1_active_days=1,
             module1_savings_per_year="121",
             module1_total_savings="0.331506849",
+            enwg14a_total_savings="0.331506849",
         ),
         "week": _make_hb_price_window(
             pv_kwh=241.9,
@@ -1217,6 +1288,9 @@ def make_heartbeat_prices_data() -> dict:
             total_kwh=195.3,
             total_cost="14.12",
             hb_price="0.0723",
+            module1_savings_per_year="121",
+            module1_total_savings="2.32",
+            enwg14a_total_savings="2.32",
         ),
         "month": _make_hb_price_window(
             pv_kwh=990.3,
@@ -1237,6 +1311,8 @@ def make_heartbeat_prices_data() -> dict:
             variable_grid_fees_total="18.76",
             enwg14a_total_savings="12.60",
             module3_total_savings="2.66",
+            module1_savings_per_year="121",
+            module1_total_savings="9.94",
         ),
         "halfYear": _make_hb_price_window(
             pv_kwh=4805.2,
@@ -1252,6 +1328,9 @@ def make_heartbeat_prices_data() -> dict:
             total_cost="915.74",
             hb_price="0.1367",
             implausible=True,
+            module1_savings_per_year="121",
+            module1_total_savings="60.44",
+            enwg14a_total_savings="60.44",
         ),
         "year": _make_hb_price_window(
             pv_kwh=7212.1,
@@ -1267,6 +1346,9 @@ def make_heartbeat_prices_data() -> dict:
             total_cost="2591.52",
             hb_price="0.1825",
             implausible=True,
+            module1_savings_per_year="121",
+            module1_total_savings="121.00",
+            enwg14a_total_savings="121.00",
         ),
     }
 
@@ -1283,6 +1365,10 @@ def make_heartbeat_ai_summary_data(resolution: str = "1M") -> dict:
             "production": {"value": 580.0, "unit": "kWh"},
             "carTravelEmission": {"value": 825.0, "unit": "km"},
             "socialStanding": None,
+        },
+        "comparisonPrice": {
+            "price": {"amount": "0.37", "currency": "EUR"},
+            "unit": "kWh",
         },
         "heartbeatPrice": {
             "price": {"amount": "0.0745", "currency": "EUR"},
@@ -1451,10 +1537,11 @@ def make_ems_settings_data(override: bool = False) -> dict:
 
 
 def make_subscription_eligibility_data() -> dict:
-    """Return a /sites/{id}/subscription-eligibility v1 response payload.
+    """Return a /sites/{id}/subscription-eligibility v2 response payload.
 
-    Mirrors the shape observed on 2026-10-04 (two add-on products,
-    both ineligible via the CRM gating tag).
+    Mirrors the shape observed on 2026-12-08 (four add-on entries;
+    HEARTBEAT_AI introduces a ``plan`` selector that distinguishes
+    variants of the same product type).
     """
     return {
         "subscriptions": [
@@ -1467,6 +1554,18 @@ def make_subscription_eligibility_data() -> dict:
                 "type": "MAINTENANCE_HEAT_PUMP",
                 "eligible": True,
                 "reason": None,
+            },
+            {
+                "type": "HEARTBEAT_AI",
+                "plan": "HEARTBEAT_AI_DE_FEED_IN_TARIFF",
+                "eligible": False,
+                "reason": "Site already has a blocking DYNAMIC_PULSE subscription.",
+            },
+            {
+                "type": "HEARTBEAT_AI",
+                "plan": "HEARTBEAT_AI_DE_DIRECT_MARKETING",
+                "eligible": False,
+                "reason": "Installation date is missing.",
             },
         ],
     }

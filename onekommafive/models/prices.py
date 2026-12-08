@@ -98,6 +98,65 @@ class PriceGuarantee:
         )
 
 
+def _amount(node: dict[str, Any] | None) -> float | None:
+    """Extract ``amount`` as float from a ``{amount, currency}`` node."""
+    if not node:
+        return None
+    a = node.get("amount")
+    return float(a) if a is not None else None
+
+
+@dataclass
+class DayCostBreakdown:
+    """Cost or earnings totals for the queried day, broken down by what
+    is included in the figure.
+
+    Returned nested under :attr:`MarketPrices.day_supply_cost_total` and
+    :attr:`MarketPrices.day_feed_in_earnings_total` since the 2026-12
+    rollout. All values are in **EUR** (not EUR/kWh); ``None`` when the
+    API omits the variant.
+    """
+
+    without_vat: float | None
+    """Total net cost / earnings for the day, in EUR."""
+
+    with_vat: float | None
+    """Total gross cost / earnings for the day, in EUR."""
+
+    with_grid_cost: float | None
+    """Total net cost / earnings including grid-cost components, in EUR."""
+
+    with_grid_cost_and_vat: float | None
+    """Total gross cost / earnings including grid-cost components, in EUR."""
+
+    with_grid_fees: float | None = None
+    """Total net cost / earnings including grid fees (supply only; feed-in
+    does not carry this variant)."""
+
+    with_levies: float | None = None
+    """Total net cost / earnings including levies (supply only; feed-in
+    does not carry this variant)."""
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any] | None) -> "DayCostBreakdown":
+        """Build a :class:`DayCostBreakdown` from the nested ``dayTotals.*`` dict."""
+        if not data:
+            return cls(
+                without_vat=None,
+                with_vat=None,
+                with_grid_cost=None,
+                with_grid_cost_and_vat=None,
+            )
+        return cls(
+            without_vat=_amount(data.get("withoutVat")),
+            with_vat=_amount(data.get("withVat")),
+            with_grid_cost=_amount(data.get("withGridCost")),
+            with_grid_cost_and_vat=_amount(data.get("withGridCostAndVat")),
+            with_grid_fees=_amount(data.get("withGridFees")),
+            with_levies=_amount(data.get("withLevies")),
+        )
+
+
 @dataclass
 class MarketPrices:
     """Electricity market price data for a time range.
@@ -214,6 +273,15 @@ class MarketPrices:
     grid_cost_feed_in_remuneration_adj: float | None
     """Feed-in remuneration adjustment component of grid costs, in EUR/kWh (excl. VAT)."""
 
+    day_supply_cost_total: DayCostBreakdown
+    """Day-level supply-cost totals, broken down by what the figure
+    includes. Added in the 2026-12 rollout. See
+    :class:`DayCostBreakdown`."""
+
+    day_feed_in_earnings_total: DayCostBreakdown
+    """Day-level feed-in earnings totals, broken down by what the figure
+    includes. Added in the 2026-12 rollout."""
+
     raw: dict[str, Any] = field(repr=False)
     """The complete raw API response."""
 
@@ -273,6 +341,12 @@ class MarketPrices:
             grid_cost_dynamic_markup=_component(gc, "dynamicMarkup"),
             grid_cost_feed_in_remuneration_adj=_component(
                 gc, "feedInRemunerationAdjustment"
+            ),
+            day_supply_cost_total=DayCostBreakdown.from_dict(
+                (data.get("dayTotals") or {}).get("supplyCostTotal")
+            ),
+            day_feed_in_earnings_total=DayCostBreakdown.from_dict(
+                (data.get("dayTotals") or {}).get("feedInEarningsTotal")
             ),
             raw=data,
         )

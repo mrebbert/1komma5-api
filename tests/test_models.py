@@ -142,6 +142,83 @@ class TestMarketPrices:
         assert mp.raw is data
 
 
+class TestHeartbeatAiSummaryComparisonPrice:
+    """The 2026-12 rollout added a top-level comparisonPrice rate so the
+    AI summary can show a reference tariff alongside the Heartbeat price."""
+
+    def test_comparison_price_mapped(self) -> None:
+        from onekommafive.models import HeartbeatAiSummary
+        from tests.fixtures import make_heartbeat_ai_summary_data
+
+        summary = HeartbeatAiSummary.from_dict(
+            "1M", make_heartbeat_ai_summary_data("1M")
+        )
+        assert summary.comparison_price_eur_per_kwh == pytest.approx(0.37)
+
+    def test_comparison_price_none_when_absent(self) -> None:
+        from onekommafive.models import HeartbeatAiSummary
+        from tests.fixtures import make_heartbeat_ai_summary_data
+
+        payload = make_heartbeat_ai_summary_data("1M")
+        payload.pop("comparisonPrice", None)
+        summary = HeartbeatAiSummary.from_dict("1M", payload)
+        assert summary.comparison_price_eur_per_kwh is None
+
+
+class TestHeartbeatPricesModule1:
+    """§14a EnWG Module 1 payout was previously only present in the ``day``
+    and ``month`` fixtures, matching an older backend. The 2026-12 rollout
+    emits grossModule1SavingsPerYear/TotalSavings and enwg14aTotalSavings
+    in every window; the fixture now mirrors that so the reader coverage
+    is explicit."""
+
+    def test_module1_savings_populated_in_every_window(self) -> None:
+        from onekommafive.models import HeartbeatPrices
+        from tests.fixtures import make_heartbeat_prices_data
+
+        hp = HeartbeatPrices.from_dict(make_heartbeat_prices_data())
+        for window in (hp.day, hp.week, hp.month, hp.half_year, hp.year):
+            assert window.module1_savings_per_year_eur == pytest.approx(121.0)
+            assert window.module1_total_savings_eur is not None
+            assert window.enwg14a_total_savings_eur is not None
+
+
+class TestDayCostBreakdown:
+    """Day-level supply/feed-in totals added to MarketPrices in the 2026-12 rollout."""
+
+    def test_supply_cost_total_mapped_from_fixture(self) -> None:
+        from onekommafive.models import MarketPrices
+        from tests.fixtures import make_price_data
+
+        mp = MarketPrices.from_dict(make_price_data())
+        assert mp.day_supply_cost_total.without_vat == pytest.approx(4.24)
+        assert mp.day_supply_cost_total.with_vat == pytest.approx(5.05)
+        assert mp.day_supply_cost_total.with_grid_cost == pytest.approx(7.72)
+        assert mp.day_supply_cost_total.with_grid_cost_and_vat == pytest.approx(9.19)
+        assert mp.day_supply_cost_total.with_grid_fees == pytest.approx(6.05)
+        assert mp.day_supply_cost_total.with_levies == pytest.approx(7.03)
+
+    def test_feed_in_earnings_total_handles_nullable_variants(self) -> None:
+        from onekommafive.models import MarketPrices
+        from tests.fixtures import make_price_data
+
+        mp = MarketPrices.from_dict(make_price_data())
+        assert mp.day_feed_in_earnings_total.without_vat == pytest.approx(0.0)
+        assert mp.day_feed_in_earnings_total.with_vat == pytest.approx(0.0)
+        assert mp.day_feed_in_earnings_total.with_grid_cost is None
+        assert mp.day_feed_in_earnings_total.with_grid_cost_and_vat is None
+
+    def test_dayTotals_absent_yields_empty_breakdowns(self) -> None:
+        from onekommafive.models import MarketPrices
+        from tests.fixtures import make_price_data
+
+        data = make_price_data()
+        data.pop("dayTotals", None)
+        mp = MarketPrices.from_dict(data)
+        assert mp.day_supply_cost_total.without_vat is None
+        assert mp.day_feed_in_earnings_total.with_grid_cost is None
+
+
 class TestLiveOverview:
     def test_from_dict_maps_all_fields(self) -> None:
         # PV 3000 W, consumption 2000 W, grid export 500 W → battery = +500 W (charging)
@@ -261,6 +338,34 @@ class TestLiveOverview:
         # net: import − export
         assert overview.grid_power == pytest.approx(900.0)
 
+    def test_from_dict_reads_2026_12_additions(self) -> None:
+        """acsAggregated.powerDirect, heatPumpsAggregated.powerExternal,
+        photovoltaic.productionExternal, per-ev cards and per-heat-pump cards."""
+        from tests.fixtures import make_live_overview_data
+
+        overview = LiveOverview.from_dict(make_live_overview_data())
+        assert overview.acs_power_direct == pytest.approx(150.0)
+        assert overview.heat_pumps_power_external is None
+        assert overview.pv_production_external is None
+        assert len(overview.ev_chargers) == 1
+        ev = overview.ev_chargers[0]
+        assert ev.appliance_id == "wb-0001-0000-0000-0000-000000000001"
+        assert ev.power == pytest.approx(100.0)
+        assert ev.current_soc == pytest.approx(0.63)
+        assert ev.power_source == "PV"
+        assert len(overview.heat_pumps) == 1
+        hp = overview.heat_pumps[0]
+        assert hp.appliance_id == "hp-0001-0000-0000-0000-000000000001"
+        assert hp.power == pytest.approx(800.0)
+
+    def test_from_dict_defaults_new_fields_to_none_or_empty(self) -> None:
+        overview = LiveOverview.from_dict({"liveHeroView": {}, "summaryCards": {}})
+        assert overview.acs_power_direct is None
+        assert overview.heat_pumps_power_external is None
+        assert overview.pv_production_external is None
+        assert overview.ev_chargers == []
+        assert overview.heat_pumps == []
+
 
 class TestSystemInfo:
     def test_from_dict_populates_core_fields(self) -> None:
@@ -299,6 +404,138 @@ class TestSystemInfo:
     def test_raw_is_preserved(self) -> None:
         data = make_system_data()
         assert SystemInfo.from_dict(data).raw is data
+
+
+class TestSystemDetailsEnwgFlag:
+    def test_impacted_by_enwg_populated_from_payload(self) -> None:
+        from onekommafive.models import SystemDetails
+        from tests.fixtures import make_system_details_data
+
+        data = make_system_details_data()
+        data["impactedByEnwg"] = True
+        sd = SystemDetails.from_dict(data)
+        assert sd.impacted_by_enwg is True
+
+    def test_impacted_by_enwg_none_when_absent(self) -> None:
+        from onekommafive.models import SystemDetails
+        from tests.fixtures import make_system_details_data
+
+        data = make_system_details_data()
+        data.pop("impactedByEnwg", None)
+        sd = SystemDetails.from_dict(data)
+        assert sd.impacted_by_enwg is None
+
+
+class TestSiteSystemInfoFeedInPayment:
+    def test_feed_in_payment_passthrough(self) -> None:
+        from onekommafive.models import SiteSystemInfo
+        from tests.fixtures import make_system_info_data
+
+        data = make_system_info_data()
+        data["feedInPayment"] = {"status": "ACTIVE"}
+        ssi = SiteSystemInfo.from_dict(data)
+        assert ssi.feed_in_payment == {"status": "ACTIVE"}
+
+    def test_feed_in_payment_none_when_null(self) -> None:
+        from onekommafive.models import SiteSystemInfo
+        from tests.fixtures import make_system_info_data
+
+        ssi = SiteSystemInfo.from_dict(make_system_info_data())
+        assert ssi.feed_in_payment is None
+
+
+class TestNotificationSettingsCategories:
+    """The 2026-12 rollout added 4 new notification categories; the
+    settings dict passes them through structurally."""
+
+    def test_new_categories_mapped(self) -> None:
+        from onekommafive.models import NotificationSettings
+        from tests.fixtures import make_notification_settings_data
+
+        ns = NotificationSettings.from_dict(make_notification_settings_data())
+        assert "ENERGY_MARKET_LOWER_TARGET_REACHED" in ns.settings
+        assert "ENERGY_MARKET_UPPER_TARGET_REACHED" in ns.settings
+        assert "EV_DYNAMIC_PULSE" in ns.settings
+        assert "SYSTEM_DATA_COLLECTION_ENDED" in ns.settings
+        lower = ns.settings["ENERGY_MARKET_LOWER_TARGET_REACHED"]
+        assert len(lower) == 1
+        assert lower[0].app is True
+        assert lower[0].push is True
+        assert lower[0].email is False
+
+    def test_empty_subscription_list_preserved(self) -> None:
+        from onekommafive.models import NotificationSettings
+        from tests.fixtures import make_notification_settings_data
+
+        ns = NotificationSettings.from_dict(make_notification_settings_data())
+        assert ns.settings["EV_DYNAMIC_PULSE"] == []
+        assert ns.settings["SYSTEM_DATA_COLLECTION_ENDED"] == []
+
+
+class TestSiteDetailsRestructure:
+    """Shape-level regressions after the 2026-12 rollout moved physical
+    attributes into a nested dict and added the third-party-smart-meter
+    block to /api/v3/sites/{id}/details."""
+
+    def test_physical_attributes_nested_takes_precedence(self) -> None:
+        from onekommafive.models import SiteDetails
+        from tests.fixtures import make_site_details_data
+
+        data = make_site_details_data()
+        data["physicalAttributes"] = {
+            "gridConnectionPointPhases": 1,
+            "maxCurrentPerPhaseAmpere": 32.0,
+        }
+        sd = SiteDetails.from_dict(data)
+        assert sd.grid_connection_point_phases == 1
+        assert sd.max_current_per_phase_ampere == 32.0
+
+    def test_legacy_top_level_fallback_still_works(self) -> None:
+        from onekommafive.models import SiteDetails
+        from tests.fixtures import make_site_details_data
+
+        data = make_site_details_data()
+        data["physicalAttributes"] = {}
+        data["gridConnectionPointPhases"] = 2
+        data["maxCurrentPerPhaseAmpere"] = 50.0
+        sd = SiteDetails.from_dict(data)
+        assert sd.grid_connection_point_phases == 2
+        assert sd.max_current_per_phase_ampere == 50.0
+
+    def test_third_party_smart_meter_block_mapped(self) -> None:
+        from onekommafive.models import SiteDetails
+        from tests.fixtures import make_site_details_data
+
+        data = make_site_details_data()
+        data["hasThirdPartySmartMeter"] = True
+        data["thirdPartySmartMeterMeterId"] = "1LGZ0081623733"
+        data["thirdPartySmartMeterDeletedAt"] = None
+        data["thirdPartySmartMeterMarketLocationId"] = "50173666461"
+        sd = SiteDetails.from_dict(data)
+        assert sd.has_third_party_smart_meter is True
+        assert sd.third_party_smart_meter_meter_id == "1LGZ0081623733"
+        assert sd.third_party_smart_meter_deleted_at is None
+        assert sd.third_party_smart_meter_market_location_id == "50173666461"
+
+    def test_regional_identifier_and_source(self) -> None:
+        from onekommafive.models import SiteDetails
+        from tests.fixtures import make_site_details_data
+
+        data = make_site_details_data()
+        data["regionalIdentifier"] = "ri-0007"
+        data["source"] = "ECOMM"
+        sd = SiteDetails.from_dict(data)
+        assert sd.regional_identifier == "ri-0007"
+        assert sd.source == "ECOMM"
+
+    def test_address_name_populated(self) -> None:
+        from onekommafive.models import SiteDetails
+        from tests.fixtures import make_site_details_data
+
+        data = make_site_details_data()
+        data["addressName"] = "1KOMMA5° Rheinland"
+        sd = SiteDetails.from_dict(data)
+        assert sd.address_name == "1KOMMA5° Rheinland"
 
 
 class TestEmsSettings:
