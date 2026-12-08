@@ -1453,7 +1453,7 @@ class TestGetCustomer:
 
 
 class TestGetSubscriptionEligibility:
-    _URL = f"{_SITE_BASE_V1}/subscription-eligibility"
+    _URL = f"{_SITE_BASE_V2}/subscription-eligibility"
 
     async def test_returns_eligibilities(self) -> None:
         with aioresponses() as m:
@@ -1464,9 +1464,9 @@ class TestGetSubscriptionEligibility:
             )
             result = await _make_system().get_subscription_eligibility()
             assert isinstance(result, SubscriptionEligibilityList)
-            assert len(result.subscriptions) == 2
+            assert len(result.subscriptions) == 4
             types = {s.type for s in result.subscriptions}
-            assert types == {"PV_SERVICE", "MAINTENANCE_HEAT_PUMP"}
+            assert types == {"PV_SERVICE", "MAINTENANCE_HEAT_PUMP", "HEARTBEAT_AI"}
 
     async def test_eligible_types_helper(self) -> None:
         with aioresponses() as m:
@@ -1477,6 +1477,24 @@ class TestGetSubscriptionEligibility:
             )
             result = await _make_system().get_subscription_eligibility()
             assert result.eligible_types() == {"MAINTENANCE_HEAT_PUMP"}
+
+    async def test_plan_selector_populated_for_heartbeat_ai(self) -> None:
+        with aioresponses() as m:
+            m.get(
+                _u(self._URL),
+                payload=make_subscription_eligibility_data(),
+                status=200,
+            )
+            subs = (
+                await _make_system().get_subscription_eligibility()
+            ).subscriptions
+            ai_plans = {s.plan for s in subs if s.type == "HEARTBEAT_AI"}
+            assert ai_plans == {
+                "HEARTBEAT_AI_DE_FEED_IN_TARIFF",
+                "HEARTBEAT_AI_DE_DIRECT_MARKETING",
+            }
+            pv = next(s for s in subs if s.type == "PV_SERVICE")
+            assert pv.plan is None
 
     async def test_reason_passthrough_and_null(self) -> None:
         with aioresponses() as m:
@@ -1490,6 +1508,7 @@ class TestGetSubscriptionEligibility:
                 for s in (
                     await _make_system().get_subscription_eligibility()
                 ).subscriptions
+                if s.plan is None
             }
             assert by_type["PV_SERVICE"].eligible is False
             assert "eligibility1K5Care" in by_type["PV_SERVICE"].reason

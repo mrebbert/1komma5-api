@@ -262,8 +262,8 @@ class SubscriptionEligibility:
 
     type: str
     """Add-on product identifier. Observed values: ``PV_SERVICE``,
-    ``MAINTENANCE_HEAT_PUMP``. New types may appear as 1KOMMA5° ships
-    more add-ons; the field is a free-form string."""
+    ``MAINTENANCE_HEAT_PUMP``, ``HEARTBEAT_AI``. New types may appear
+    as 1KOMMA5° ships more add-ons; the field is a free-form string."""
 
     eligible: bool
     """``True`` when the account may purchase this add-on."""
@@ -271,6 +271,13 @@ class SubscriptionEligibility:
     reason: str | None
     """Backend-provided explanation. Typically only populated when
     ``eligible`` is ``False`` (a CRM-side gating condition)."""
+
+    plan: str | None
+    """Variant selector within ``type``. Added in the v2 rollout alongside
+    the ``HEARTBEAT_AI`` type so the response can list more than one
+    plan per product (e.g. ``HEARTBEAT_AI_DE_FEED_IN_TARIFF`` vs
+    ``HEARTBEAT_AI_DE_DIRECT_MARKETING``). ``None`` for the long-standing
+    ``PV_SERVICE`` / ``MAINTENANCE_HEAT_PUMP`` entries."""
 
     raw: dict[str, Any] = field(repr=False)
 
@@ -280,6 +287,7 @@ class SubscriptionEligibility:
             type=data.get("type", ""),
             eligible=bool(data.get("eligible", False)),
             reason=data.get("reason"),
+            plan=data.get("plan"),
             raw=data,
         )
 

@@ -1537,10 +1537,11 @@ def make_ems_settings_data(override: bool = False) -> dict:
 
 
 def make_subscription_eligibility_data() -> dict:
-    """Return a /sites/{id}/subscription-eligibility v1 response payload.
+    """Return a /sites/{id}/subscription-eligibility v2 response payload.
 
-    Mirrors the shape observed on 2026-10-04 (two add-on products,
-    both ineligible via the CRM gating tag).
+    Mirrors the shape observed on 2026-12-08 (four add-on entries;
+    HEARTBEAT_AI introduces a ``plan`` selector that distinguishes
+    variants of the same product type).
     """
     return {
         "subscriptions": [
@@ -1553,6 +1554,18 @@ def make_subscription_eligibility_data() -> dict:
                 "type": "MAINTENANCE_HEAT_PUMP",
                 "eligible": True,
                 "reason": None,
+            },
+            {
+                "type": "HEARTBEAT_AI",
+                "plan": "HEARTBEAT_AI_DE_FEED_IN_TARIFF",
+                "eligible": False,
+                "reason": "Site already has a blocking DYNAMIC_PULSE subscription.",
+            },
+            {
+                "type": "HEARTBEAT_AI",
+                "plan": "HEARTBEAT_AI_DE_DIRECT_MARKETING",
+                "eligible": False,
+                "reason": "Installation date is missing.",
             },
         ],
     }
