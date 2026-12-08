@@ -717,8 +717,13 @@ def make_site_details_data() -> dict:
         "electricityContractActive": True,
         "impactedByEnwg": False,
         "empReferenceId": "emp-ref-0001",
-        "gridConnectionPointPhases": 3,
-        "maxCurrentPerPhaseAmpere": 63.0,
+        "addressName": None,
+        "hasThirdPartySmartMeter": None,
+        "thirdPartySmartMeterMeterId": None,
+        "thirdPartySmartMeterDeletedAt": None,
+        "thirdPartySmartMeterMarketLocationId": None,
+        "regionalIdentifier": "ri-0001",
+        "source": None,
         "empDetails": {
             "empConnectionId": "gw-0001-0000-0000-0000-000000000001",
             "empConfigurationId": "cfg-0001-0000-0000-0000-000000000001",
@@ -726,7 +731,10 @@ def make_site_details_data() -> dict:
             "startCode": "0000000000000000",
             "installationDate": "2025-01-24",
         },
-        "physicalAttributes": {},
+        "physicalAttributes": {
+            "gridConnectionPointPhases": 3,
+            "maxCurrentPerPhaseAmpere": 63.0,
+        },
     }
 
 

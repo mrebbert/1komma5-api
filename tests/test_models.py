@@ -339,6 +339,72 @@ class TestSiteSystemInfoFeedInPayment:
         assert ssi.feed_in_payment is None
 
 
+class TestSiteDetailsRestructure:
+    """Shape-level regressions after the 2026-12 rollout moved physical
+    attributes into a nested dict and added the third-party-smart-meter
+    block to /api/v3/sites/{id}/details."""
+
+    def test_physical_attributes_nested_takes_precedence(self) -> None:
+        from onekommafive.models import SiteDetails
+        from tests.fixtures import make_site_details_data
+
+        data = make_site_details_data()
+        data["physicalAttributes"] = {
+            "gridConnectionPointPhases": 1,
+            "maxCurrentPerPhaseAmpere": 32.0,
+        }
+        sd = SiteDetails.from_dict(data)
+        assert sd.grid_connection_point_phases == 1
+        assert sd.max_current_per_phase_ampere == 32.0
+
+    def test_legacy_top_level_fallback_still_works(self) -> None:
+        from onekommafive.models import SiteDetails
+        from tests.fixtures import make_site_details_data
+
+        data = make_site_details_data()
+        data["physicalAttributes"] = {}
+        data["gridConnectionPointPhases"] = 2
+        data["maxCurrentPerPhaseAmpere"] = 50.0
+        sd = SiteDetails.from_dict(data)
+        assert sd.grid_connection_point_phases == 2
+        assert sd.max_current_per_phase_ampere == 50.0
+
+    def test_third_party_smart_meter_block_mapped(self) -> None:
+        from onekommafive.models import SiteDetails
+        from tests.fixtures import make_site_details_data
+
+        data = make_site_details_data()
+        data["hasThirdPartySmartMeter"] = True
+        data["thirdPartySmartMeterMeterId"] = "1LGZ0081623733"
+        data["thirdPartySmartMeterDeletedAt"] = None
+        data["thirdPartySmartMeterMarketLocationId"] = "50173666461"
+        sd = SiteDetails.from_dict(data)
+        assert sd.has_third_party_smart_meter is True
+        assert sd.third_party_smart_meter_meter_id == "1LGZ0081623733"
+        assert sd.third_party_smart_meter_deleted_at is None
+        assert sd.third_party_smart_meter_market_location_id == "50173666461"
+
+    def test_regional_identifier_and_source(self) -> None:
+        from onekommafive.models import SiteDetails
+        from tests.fixtures import make_site_details_data
+
+        data = make_site_details_data()
+        data["regionalIdentifier"] = "ri-0007"
+        data["source"] = "ECOMM"
+        sd = SiteDetails.from_dict(data)
+        assert sd.regional_identifier == "ri-0007"
+        assert sd.source == "ECOMM"
+
+    def test_address_name_populated(self) -> None:
+        from onekommafive.models import SiteDetails
+        from tests.fixtures import make_site_details_data
+
+        data = make_site_details_data()
+        data["addressName"] = "1KOMMA5° Rheinland"
+        sd = SiteDetails.from_dict(data)
+        assert sd.address_name == "1KOMMA5° Rheinland"
+
+
 class TestEmsSettings:
     def test_auto_mode_true_when_not_overriding(self) -> None:
         settings = EmsSettings.from_dict(
