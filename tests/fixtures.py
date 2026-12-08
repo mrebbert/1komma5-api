@@ -343,7 +343,10 @@ def make_live_overview_data() -> dict:
                 "power": {"value": 800.0, "unit": "W"},
                 "powerExternal": None,
             },
-            "acsAggregated": {"power": {"value": 200.0, "unit": "W"}},
+            "acsAggregated": {
+                "power": {"value": 200.0, "unit": "W"},
+                "powerDirect": {"value": 150.0, "unit": "W"},
+            },
         },
         "summaryCards": {
             "grid": {"power": {"value": 0.0, "unit": "W"}},
@@ -354,10 +357,29 @@ def make_live_overview_data() -> dict:
                 },  # positive = discharging in API convention
                 "stateOfCharge": 0.725,
             },
-            "photovoltaic": {"production": {"value": 2500.0, "unit": "W"}},
+            "photovoltaic": {
+                "production": {"value": 2500.0, "unit": "W"},
+                "productionExternal": None,
+            },
             "household": {"power": {"value": 1900.0, "unit": "W"}},
-            "evChargers": [],
-            "heatPumps": [],
+            "evChargers": [
+                {
+                    "applianceId": "wb-0001-0000-0000-0000-000000000001",
+                    "power": {"value": 100.0, "unit": "W"},
+                    "currentSoc": 0.63,
+                    "powerSource": "PV",
+                }
+            ],
+            "heatPumps": [
+                {
+                    "applianceId": "hp-0001-0000-0000-0000-000000000001",
+                    "power": {"value": 800.0, "unit": "W"},
+                }
+            ],
+            "heatPumpsAggregated": {
+                "power": {"value": 800.0, "unit": "W"},
+                "powerExternal": None,
+            },
             "acs": [],
         },
     }

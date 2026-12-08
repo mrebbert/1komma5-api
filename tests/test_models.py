@@ -261,6 +261,34 @@ class TestLiveOverview:
         # net: import − export
         assert overview.grid_power == pytest.approx(900.0)
 
+    def test_from_dict_reads_2026_12_additions(self) -> None:
+        """acsAggregated.powerDirect, heatPumpsAggregated.powerExternal,
+        photovoltaic.productionExternal, per-ev cards and per-heat-pump cards."""
+        from tests.fixtures import make_live_overview_data
+
+        overview = LiveOverview.from_dict(make_live_overview_data())
+        assert overview.acs_power_direct == pytest.approx(150.0)
+        assert overview.heat_pumps_power_external is None
+        assert overview.pv_production_external is None
+        assert len(overview.ev_chargers) == 1
+        ev = overview.ev_chargers[0]
+        assert ev.appliance_id == "wb-0001-0000-0000-0000-000000000001"
+        assert ev.power == pytest.approx(100.0)
+        assert ev.current_soc == pytest.approx(0.63)
+        assert ev.power_source == "PV"
+        assert len(overview.heat_pumps) == 1
+        hp = overview.heat_pumps[0]
+        assert hp.appliance_id == "hp-0001-0000-0000-0000-000000000001"
+        assert hp.power == pytest.approx(800.0)
+
+    def test_from_dict_defaults_new_fields_to_none_or_empty(self) -> None:
+        overview = LiveOverview.from_dict({"liveHeroView": {}, "summaryCards": {}})
+        assert overview.acs_power_direct is None
+        assert overview.heat_pumps_power_external is None
+        assert overview.pv_production_external is None
+        assert overview.ev_chargers == []
+        assert overview.heat_pumps == []
+
 
 class TestSystemInfo:
     def test_from_dict_populates_core_fields(self) -> None:

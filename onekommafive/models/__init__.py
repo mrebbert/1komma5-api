@@ -17,7 +17,7 @@ from .customer import Customer
 from .ems import EmsManualDevice, EmsSettings
 from .energy import EnergyData, EnergySlot, HeartbeatSavings
 from .ev import ChargingMode, Wallbox
-from .live import LiveOverview
+from .live import LiveEvCharger, LiveHeatPump, LiveOverview
 from .meta import SupportedVersions, VersionInfo
 from .notifications import (
     Notification,
@@ -65,6 +65,8 @@ __all__ = [
     "HeartbeatPriceWindow",
     "HeartbeatSavings",
     "ImpactOverview",
+    "LiveEvCharger",
+    "LiveHeatPump",
     "LiveOverview",
     "MarketPrices",
     "MonthlyTradingSavings",
