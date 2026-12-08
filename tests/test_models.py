@@ -403,6 +403,34 @@ class TestSiteSystemInfoFeedInPayment:
         assert ssi.feed_in_payment is None
 
 
+class TestNotificationSettingsCategories:
+    """The 2026-12 rollout added 4 new notification categories; the
+    settings dict passes them through structurally."""
+
+    def test_new_categories_mapped(self) -> None:
+        from onekommafive.models import NotificationSettings
+        from tests.fixtures import make_notification_settings_data
+
+        ns = NotificationSettings.from_dict(make_notification_settings_data())
+        assert "ENERGY_MARKET_LOWER_TARGET_REACHED" in ns.settings
+        assert "ENERGY_MARKET_UPPER_TARGET_REACHED" in ns.settings
+        assert "EV_DYNAMIC_PULSE" in ns.settings
+        assert "SYSTEM_DATA_COLLECTION_ENDED" in ns.settings
+        lower = ns.settings["ENERGY_MARKET_LOWER_TARGET_REACHED"]
+        assert len(lower) == 1
+        assert lower[0].app is True
+        assert lower[0].push is True
+        assert lower[0].email is False
+
+    def test_empty_subscription_list_preserved(self) -> None:
+        from onekommafive.models import NotificationSettings
+        from tests.fixtures import make_notification_settings_data
+
+        ns = NotificationSettings.from_dict(make_notification_settings_data())
+        assert ns.settings["EV_DYNAMIC_PULSE"] == []
+        assert ns.settings["SYSTEM_DATA_COLLECTION_ENDED"] == []
+
+
 class TestSiteDetailsRestructure:
     """Shape-level regressions after the 2026-12 rollout moved physical
     attributes into a nested dict and added the third-party-smart-meter

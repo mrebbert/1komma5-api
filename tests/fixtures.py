@@ -871,7 +871,14 @@ def make_notifications_data() -> dict:
 
 
 def make_notification_settings_data() -> dict:
-    """Return a /systems/{id}/users/{uid}/notifications/settings v1 response payload."""
+    """Return a /systems/{id}/users/{uid}/notifications/settings v1 response payload.
+
+    Includes every notification category the API currently returns, so the
+    test exercises the mapping of the 2026-12 additions
+    (``ENERGY_MARKET_LOWER_TARGET_REACHED``, ``ENERGY_MARKET_UPPER_TARGET_REACHED``,
+    ``EV_DYNAMIC_PULSE``, ``SYSTEM_DATA_COLLECTION_ENDED``) alongside the
+    long-standing ones.
+    """
     return {
         "langCode": "de",
         "settings": {
@@ -891,6 +898,22 @@ def make_notification_settings_data() -> dict:
                     "personalizations": {},
                 }
             ],
+            "ENERGY_MARKET_LOWER_TARGET_REACHED": [
+                {
+                    "subscriptionId": "sub-0003-0000-0000-0000-000000000003",
+                    "channels": {"app": True, "push": True, "email": False},
+                    "personalizations": {},
+                }
+            ],
+            "ENERGY_MARKET_UPPER_TARGET_REACHED": [
+                {
+                    "subscriptionId": "sub-0004-0000-0000-0000-000000000004",
+                    "channels": {"app": True, "push": True, "email": False},
+                    "personalizations": {},
+                }
+            ],
+            "EV_DYNAMIC_PULSE": [],
+            "SYSTEM_DATA_COLLECTION_ENDED": [],
         },
     }
 
