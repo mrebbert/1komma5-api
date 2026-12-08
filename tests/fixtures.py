@@ -1366,6 +1366,10 @@ def make_heartbeat_ai_summary_data(resolution: str = "1M") -> dict:
             "carTravelEmission": {"value": 825.0, "unit": "km"},
             "socialStanding": None,
         },
+        "comparisonPrice": {
+            "price": {"amount": "0.37", "currency": "EUR"},
+            "unit": "kWh",
+        },
         "heartbeatPrice": {
             "price": {"amount": "0.0745", "currency": "EUR"},
             "unit": "kWh",

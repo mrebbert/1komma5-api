@@ -142,6 +142,29 @@ class TestMarketPrices:
         assert mp.raw is data
 
 
+class TestHeartbeatAiSummaryComparisonPrice:
+    """The 2026-12 rollout added a top-level comparisonPrice rate so the
+    AI summary can show a reference tariff alongside the Heartbeat price."""
+
+    def test_comparison_price_mapped(self) -> None:
+        from onekommafive.models import HeartbeatAiSummary
+        from tests.fixtures import make_heartbeat_ai_summary_data
+
+        summary = HeartbeatAiSummary.from_dict(
+            "1M", make_heartbeat_ai_summary_data("1M")
+        )
+        assert summary.comparison_price_eur_per_kwh == pytest.approx(0.37)
+
+    def test_comparison_price_none_when_absent(self) -> None:
+        from onekommafive.models import HeartbeatAiSummary
+        from tests.fixtures import make_heartbeat_ai_summary_data
+
+        payload = make_heartbeat_ai_summary_data("1M")
+        payload.pop("comparisonPrice", None)
+        summary = HeartbeatAiSummary.from_dict("1M", payload)
+        assert summary.comparison_price_eur_per_kwh is None
+
+
 class TestHeartbeatPricesModule1:
     """§14a EnWG Module 1 payout was previously only present in the ``day``
     and ``month`` fixtures, matching an older backend. The 2026-12 rollout
@@ -151,7 +174,6 @@ class TestHeartbeatPricesModule1:
 
     def test_module1_savings_populated_in_every_window(self) -> None:
         from onekommafive.models import HeartbeatPrices
-
         from tests.fixtures import make_heartbeat_prices_data
 
         hp = HeartbeatPrices.from_dict(make_heartbeat_prices_data())
