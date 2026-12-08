@@ -301,6 +301,44 @@ class TestSystemInfo:
         assert SystemInfo.from_dict(data).raw is data
 
 
+class TestSystemDetailsEnwgFlag:
+    def test_impacted_by_enwg_populated_from_payload(self) -> None:
+        from onekommafive.models import SystemDetails
+        from tests.fixtures import make_system_details_data
+
+        data = make_system_details_data()
+        data["impactedByEnwg"] = True
+        sd = SystemDetails.from_dict(data)
+        assert sd.impacted_by_enwg is True
+
+    def test_impacted_by_enwg_none_when_absent(self) -> None:
+        from onekommafive.models import SystemDetails
+        from tests.fixtures import make_system_details_data
+
+        data = make_system_details_data()
+        data.pop("impactedByEnwg", None)
+        sd = SystemDetails.from_dict(data)
+        assert sd.impacted_by_enwg is None
+
+
+class TestSiteSystemInfoFeedInPayment:
+    def test_feed_in_payment_passthrough(self) -> None:
+        from onekommafive.models import SiteSystemInfo
+        from tests.fixtures import make_system_info_data
+
+        data = make_system_info_data()
+        data["feedInPayment"] = {"status": "ACTIVE"}
+        ssi = SiteSystemInfo.from_dict(data)
+        assert ssi.feed_in_payment == {"status": "ACTIVE"}
+
+    def test_feed_in_payment_none_when_null(self) -> None:
+        from onekommafive.models import SiteSystemInfo
+        from tests.fixtures import make_system_info_data
+
+        ssi = SiteSystemInfo.from_dict(make_system_info_data())
+        assert ssi.feed_in_payment is None
+
+
 class TestEmsSettings:
     def test_auto_mode_true_when_not_overriding(self) -> None:
         settings = EmsSettings.from_dict(

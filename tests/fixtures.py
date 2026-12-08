@@ -227,6 +227,7 @@ def make_system_info_data(
     return {
         "availability": availability,
         "enwg14aModule": module,
+        "feedInPayment": None,
     }
 
 

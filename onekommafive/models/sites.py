@@ -361,6 +361,15 @@ class SiteSystemInfo:
     enrolled. Carries both the module slug and the enrolment's
     ``validFromDate``."""
 
+    feed_in_payment: Any | None
+    """Feed-in payment status for the site.
+
+    Observed as ``null`` on a Dynamic-Pulse-active account in the
+    2026-12 backend rollout. Payload shape is unknown until a
+    non-null example turns up; kept as ``Any`` so the SDK does not
+    constrain the response.
+    """
+
     raw: dict[str, Any] = field(repr=False)
     """The complete raw API response."""
 
@@ -373,5 +382,6 @@ class SiteSystemInfo:
             enwg14a_module=(
                 Enwg14aModule.from_dict(module_data) if module_data else None
             ),
+            feed_in_payment=data.get("feedInPayment"),
             raw=data,
         )

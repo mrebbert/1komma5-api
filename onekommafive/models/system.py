@@ -269,6 +269,14 @@ class SystemDetails:
     electricity_contract_active: bool | None
     """Whether an electricity contract is active for this system."""
 
+    impacted_by_enwg: bool | None
+    """§14a EnWG flag: ``True`` when the site falls under the German
+    grid-fee scheme for controllable consumption devices
+    (heat pump / wallbox / battery / AC ≥ 4.2 kW). Added to the
+    live payload in the 2026-12 backend rollout.
+    See :attr:`~onekommafive.SiteDetails.impacted_by_enwg` for the
+    same flag on the site-details endpoint."""
+
     has_third_party_smart_meter: bool | None
     """Whether a third-party smart meter is registered for this site."""
 
@@ -322,6 +330,7 @@ class SystemDetails:
             dynamic_pulse_compatible=bool(data.get("dynamicPulseCompatible", False)),
             energy_trader_active=_opt_bool(data, "energyTraderActive"),
             electricity_contract_active=_opt_bool(data, "electricityContractActive"),
+            impacted_by_enwg=_opt_bool(data, "impactedByEnwg"),
             has_third_party_smart_meter=_opt_bool(data, "hasThirdPartySmartMeter"),
             third_party_smart_meter_meter_id=data.get("thirdPartySmartMeterMeterId"),
             third_party_smart_meter_deleted_at=data.get(
