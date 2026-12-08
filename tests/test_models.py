@@ -142,6 +142,42 @@ class TestMarketPrices:
         assert mp.raw is data
 
 
+class TestDayCostBreakdown:
+    """Day-level supply/feed-in totals added to MarketPrices in the 2026-12 rollout."""
+
+    def test_supply_cost_total_mapped_from_fixture(self) -> None:
+        from onekommafive.models import MarketPrices
+        from tests.fixtures import make_price_data
+
+        mp = MarketPrices.from_dict(make_price_data())
+        assert mp.day_supply_cost_total.without_vat == pytest.approx(4.24)
+        assert mp.day_supply_cost_total.with_vat == pytest.approx(5.05)
+        assert mp.day_supply_cost_total.with_grid_cost == pytest.approx(7.72)
+        assert mp.day_supply_cost_total.with_grid_cost_and_vat == pytest.approx(9.19)
+        assert mp.day_supply_cost_total.with_grid_fees == pytest.approx(6.05)
+        assert mp.day_supply_cost_total.with_levies == pytest.approx(7.03)
+
+    def test_feed_in_earnings_total_handles_nullable_variants(self) -> None:
+        from onekommafive.models import MarketPrices
+        from tests.fixtures import make_price_data
+
+        mp = MarketPrices.from_dict(make_price_data())
+        assert mp.day_feed_in_earnings_total.without_vat == pytest.approx(0.0)
+        assert mp.day_feed_in_earnings_total.with_vat == pytest.approx(0.0)
+        assert mp.day_feed_in_earnings_total.with_grid_cost is None
+        assert mp.day_feed_in_earnings_total.with_grid_cost_and_vat is None
+
+    def test_dayTotals_absent_yields_empty_breakdowns(self) -> None:
+        from onekommafive.models import MarketPrices
+        from tests.fixtures import make_price_data
+
+        data = make_price_data()
+        data.pop("dayTotals", None)
+        mp = MarketPrices.from_dict(data)
+        assert mp.day_supply_cost_total.without_vat is None
+        assert mp.day_feed_in_earnings_total.with_grid_cost is None
+
+
 class TestLiveOverview:
     def test_from_dict_maps_all_fields(self) -> None:
         # PV 3000 W, consumption 2000 W, grid export 500 W → battery = +500 W (charging)

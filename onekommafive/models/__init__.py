@@ -26,7 +26,13 @@ from .notifications import (
     NotificationsList,
 )
 from .optimizations import OptimizationEvent, OptimizationEvents, SelfSufficiencyEvents
-from .prices import ComparisonPrice, MarketPrices, PriceCustomizations, PriceGuarantee
+from .prices import (
+    ComparisonPrice,
+    DayCostBreakdown,
+    MarketPrices,
+    PriceCustomizations,
+    PriceGuarantee,
+)
 from .sites import (
     Asset,
     Enwg14aModule,
@@ -53,6 +59,7 @@ __all__ = [
     "ComparisonPrice",
     "ConnectedSystem",
     "Customer",
+    "DayCostBreakdown",
     "DeviceGateway",
     "EmsManualDevice",
     "EmsSettings",

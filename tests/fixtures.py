@@ -484,6 +484,22 @@ def make_price_data() -> dict:
             "price": {"amount": "0.1637", "currency": "EUR"},
             "unit": "kWh",
         },
+        "dayTotals": {
+            "supplyCostTotal": {
+                "withoutVat": {"amount": "4.24", "currency": "EUR"},
+                "withVat": {"amount": "5.05", "currency": "EUR"},
+                "withGridCost": {"amount": "7.72", "currency": "EUR"},
+                "withGridCostAndVat": {"amount": "9.19", "currency": "EUR"},
+                "withGridFees": {"amount": "6.05", "currency": "EUR"},
+                "withLevies": {"amount": "7.03", "currency": "EUR"},
+            },
+            "feedInEarningsTotal": {
+                "withoutVat": {"amount": "0", "currency": "EUR"},
+                "withVat": {"amount": "0", "currency": "EUR"},
+                "withGridCost": None,
+                "withGridCostAndVat": None,
+            },
+        },
     }
 
 
