@@ -1895,10 +1895,21 @@ class TestGetHeartbeatPrices:
             assert d.module1_total_savings_eur == pytest.approx(0.331506849)
 
     async def test_module1_fields_none_when_not_provisioned(self) -> None:
-        """Non-day windows in the fixture have no module1 block → all four
-        attributes must degrade to ``None`` without error."""
+        """A window that carries no module1 block (unprovisioned site) must
+        degrade all four module1 attributes to ``None`` without error."""
+        payload = make_heartbeat_prices_data()
+        # Null the module1 block in a single window to simulate an
+        # unprovisioned site. The live 2026-12 backend emits the fields
+        # in every window once module1 is active.
+        for key in (
+            "module1ProvisioningDate",
+            "module1ActiveDaysCount",
+            "grossModule1SavingsPerYear",
+            "grossModule1TotalSavings",
+        ):
+            payload["year"][key] = None
         with aioresponses() as m:
-            m.get(_u(self._URL), payload=make_heartbeat_prices_data(), status=200)
+            m.get(_u(self._URL), payload=payload, status=200)
             y = (await _make_system().get_heartbeat_prices()).year
             assert y.module1_provisioning_date is None
             assert y.module1_active_days is None
@@ -1918,6 +1929,12 @@ class TestGetHeartbeatPrices:
             assert mo.module3_total_savings_eur == pytest.approx(2.66)
 
     async def test_module3_fields_none_without_participation(self) -> None:
+        """Module-3 fields degrade to ``None`` on a non-participating window.
+
+        ``enwg14a_total_savings_eur`` is populated across all windows in
+        the 2026-12 backend because it aggregates both module 1 and
+        module 3 savings; a module-3-only test would have to zero it
+        explicitly on top of the fixture."""
         with aioresponses() as m:
             m.get(_u(self._URL), payload=make_heartbeat_prices_data(), status=200)
             y = (await _make_system().get_heartbeat_prices()).year
@@ -1925,7 +1942,6 @@ class TestGetHeartbeatPrices:
             assert y.comparison_grid_fees_total_eur is None
             assert y.variable_grid_fee_eur_per_kwh is None
             assert y.variable_grid_fees_total_eur is None
-            assert y.enwg14a_total_savings_eur is None
             assert y.module3_total_savings_eur is None
 
     async def test_module3_savings_convenience_returns_window_value(self) -> None:

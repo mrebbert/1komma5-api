@@ -142,6 +142,25 @@ class TestMarketPrices:
         assert mp.raw is data
 
 
+class TestHeartbeatPricesModule1:
+    """§14a EnWG Module 1 payout was previously only present in the ``day``
+    and ``month`` fixtures, matching an older backend. The 2026-12 rollout
+    emits grossModule1SavingsPerYear/TotalSavings and enwg14aTotalSavings
+    in every window; the fixture now mirrors that so the reader coverage
+    is explicit."""
+
+    def test_module1_savings_populated_in_every_window(self) -> None:
+        from onekommafive.models import HeartbeatPrices
+
+        from tests.fixtures import make_heartbeat_prices_data
+
+        hp = HeartbeatPrices.from_dict(make_heartbeat_prices_data())
+        for window in (hp.day, hp.week, hp.month, hp.half_year, hp.year):
+            assert window.module1_savings_per_year_eur == pytest.approx(121.0)
+            assert window.module1_total_savings_eur is not None
+            assert window.enwg14a_total_savings_eur is not None
+
+
 class TestDayCostBreakdown:
     """Day-level supply/feed-in totals added to MarketPrices in the 2026-12 rollout."""
 

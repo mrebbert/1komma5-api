@@ -1273,6 +1273,7 @@ def make_heartbeat_prices_data() -> dict:
             module1_active_days=1,
             module1_savings_per_year="121",
             module1_total_savings="0.331506849",
+            enwg14a_total_savings="0.331506849",
         ),
         "week": _make_hb_price_window(
             pv_kwh=241.9,
@@ -1287,6 +1288,9 @@ def make_heartbeat_prices_data() -> dict:
             total_kwh=195.3,
             total_cost="14.12",
             hb_price="0.0723",
+            module1_savings_per_year="121",
+            module1_total_savings="2.32",
+            enwg14a_total_savings="2.32",
         ),
         "month": _make_hb_price_window(
             pv_kwh=990.3,
@@ -1307,6 +1311,8 @@ def make_heartbeat_prices_data() -> dict:
             variable_grid_fees_total="18.76",
             enwg14a_total_savings="12.60",
             module3_total_savings="2.66",
+            module1_savings_per_year="121",
+            module1_total_savings="9.94",
         ),
         "halfYear": _make_hb_price_window(
             pv_kwh=4805.2,
@@ -1322,6 +1328,9 @@ def make_heartbeat_prices_data() -> dict:
             total_cost="915.74",
             hb_price="0.1367",
             implausible=True,
+            module1_savings_per_year="121",
+            module1_total_savings="60.44",
+            enwg14a_total_savings="60.44",
         ),
         "year": _make_hb_price_window(
             pv_kwh=7212.1,
@@ -1337,6 +1346,9 @@ def make_heartbeat_prices_data() -> dict:
             total_cost="2591.52",
             hb_price="0.1825",
             implausible=True,
+            module1_savings_per_year="121",
+            module1_total_savings="121.00",
+            enwg14a_total_savings="121.00",
         ),
     }
 
