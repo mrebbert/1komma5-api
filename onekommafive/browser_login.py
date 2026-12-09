@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import logging
 import sys
 import urllib.parse
 from typing import Literal
@@ -38,8 +37,6 @@ from .client import (
     _generate_code_verifier,
 )
 from .errors import AuthenticationError
-
-_LOGGER = logging.getLogger(__name__)
 
 Channel = Literal["chrome", "msedge", "chromium"]
 

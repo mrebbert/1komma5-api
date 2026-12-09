@@ -21,6 +21,10 @@ htmlcov/
 # Environment / secrets
 .env
 .env.*
+# Local scratch files that typically hold a refresh token (see
+# `onekommafive-login` workflow in README).
+rt.txt
+refresh_token.txt
 
 # Debug / exploration scripts (not part of the public library)
 debug_*.py
