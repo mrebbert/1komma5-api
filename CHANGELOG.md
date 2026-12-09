@@ -8,6 +8,46 @@ Full per-commit history: <https://github.com/mrebbert/1komma5-api/commits/main>.
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-12-09
+
+### Changed
+- `Client._login()` detects Auth0's Cloudflare Turnstile captcha
+  (`data-captcha-provider="auth0_v2"`, rolled out on `auth.1komma5grad.com`
+  in 2026-12) and raises `AuthenticationError` with a pointer to the
+  refresh-token import workflow instead of letting the credentials POST
+  fail with a cryptic 400 body. Headless password login is no longer
+  possible against the vendor's Auth0 tenant; see the README section
+  "Captcha on the login page" for the recommended approach.
+
+## [1.6.0] - 2026-12-08
+
+### Added
+- `SystemDetails.impacted_by_enwg` (`impactedByEnwg`) and
+  `SiteSystemInfo.feed_in_payment` (`feedInPayment`), new in the 2026-12
+  backend rollout.
+- `SiteDetails` reads a nested `physicalAttributes` block alongside the
+  legacy top-level fields; gains `has_third_party_smart_meter`,
+  `third_party_smart_meter_*`, `regional_identifier`, `source`,
+  `address_name`.
+- `LiveOverview` gains `acs_power_direct`, `heat_pumps_power_external`,
+  `pv_production_external`, and per-device summary cards
+  `ev_chargers: list[LiveEvCharger]` and `heat_pumps: list[LiveHeatPump]`.
+- `MarketPrices.day_supply_cost_total` and `day_feed_in_earnings_total`
+  (new `DayCostBreakdown` dataclass) with six price variants each.
+- `HeartbeatAiSummary.comparison_price_eur_per_kwh` (new `comparisonPrice`
+  block).
+- `HeartbeatPrices` fixture covers §14a Modul 1 savings across every
+  window where the live payload now populates them.
+- `NotificationSettings` fixture covers the four new categories
+  (`ENERGY_MARKET_LOWER_TARGET_REACHED`, `ENERGY_MARKET_UPPER_TARGET_REACHED`,
+  `EV_DYNAMIC_PULSE`, `SYSTEM_DATA_COLLECTION_ENDED`).
+- `SubscriptionEligibility.plan`: the v2 response lists several plans per
+  `type` (first observed with `HEARTBEAT_AI`).
+
+### Changed
+- `System.get_subscription_eligibility()` calls
+  `/api/v2/sites/{id}/subscription-eligibility` (was v1).
+
 ## [1.5.0] - 2026-11-26
 
 ### Added

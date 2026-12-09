@@ -507,6 +507,21 @@ class Client:
                 raise AuthenticationError("Could not parse state from login page")
             state = state_match.group(1).strip()
 
+            # Auth0 began rendering a Cloudflare Turnstile widget on the
+            # login page in 2026-12. The widget solves client-side and
+            # posts a ``captcha`` field alongside the credentials, so a
+            # headless HTTP client cannot satisfy it. Fail fast with a
+            # pointer to the refresh-token workflow instead of pushing
+            # through and getting a cryptic 400 body.
+            if 'data-captcha-provider="auth0_v2"' in auth_html:
+                raise AuthenticationError(
+                    "Login blocked by Auth0 captcha (Cloudflare Turnstile). "
+                    "Headless password login is no longer possible. "
+                    "Seed the token cache with a refresh_token obtained from "
+                    "a prior browser login; see the README section "
+                    "\"Captcha on the login page\" for the full workflow."
+                )
+
             # Step 2 – submit credentials
             async with auth_session.post(
                 auth_url,
