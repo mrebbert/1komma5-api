@@ -118,6 +118,15 @@ addopts = "--cov --cov-report=term-missing -ra --strict-markers"
 [tool.coverage.run]
 source = ["onekommafive"]
 branch = true
+# CLI entry points are thin argparse / print wrappers; the behaviour
+# they drive is covered where it lives. The browser-login module calls
+# into Playwright, which is an optional runtime dependency and cannot
+# be exercised headlessly in CI. Both are kept out of the coverage
+# measure so the 95% gate stays meaningful for the library surface.
+omit = [
+    "onekommafive/cli_login.py",
+    "onekommafive/browser_login.py",
+]
 
 [tool.coverage.report]
 fail_under = 95
