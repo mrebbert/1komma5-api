@@ -37,6 +37,38 @@ With development extras (pytest, aioresponses, mypy, ruff):
 pip install "onekommafive[dev]"
 ```
 
+## Captcha on the login page
+
+Since 2026-12 the vendor's Auth0 tenant renders a Cloudflare Turnstile widget on the login page. The widget is solved by a JavaScript challenge in the browser and submits a `captcha` field alongside the credentials, so a headless HTTP client cannot satisfy it. `Client._login()` detects the widget and raises `AuthenticationError` early.
+
+Bearer-token calls and `_refresh_token()` are unaffected. Existing token caches keep working; the integration only hurts the first-time login.
+
+**Workflow for first-time setup:**
+
+1. Open <https://app.1komma5grad.com> in a regular browser and log in (the captcha solves there).
+2. In the DevTools console, read the refresh token out of the storage the web app writes it to (see <https://github.com/mrebbert/1komma5-ha> for the exact snippet and a one-click bookmarklet).
+3. Seed the SDK's token cache manually:
+
+   ```python
+   import json
+   from pathlib import Path
+
+   cache = Path.home() / ".cache" / "onekommafive" / "cli_token.json"
+   cache.parent.mkdir(parents=True, exist_ok=True)
+   cache.write_text(json.dumps({
+       "_username": "user@example.com",
+       "refresh_token": "<token from step 2>",
+       "access_token": "",
+       "token_type": "Bearer",
+       "expires_in": 0,
+   }))
+   cache.chmod(0o600)
+   ```
+
+4. Any subsequent `Client(...)` call picks up the cache and refreshes on first use.
+
+The HA integration carries this as a config-flow option, see <https://github.com/mrebbert/1komma5-ha>.
+
 ## Quick start
 
 Set your 1KOMMA5° credentials once via environment variables. All CLI commands and the token cache pick them up automatically:

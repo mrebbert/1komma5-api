@@ -576,6 +576,26 @@ class TestLogin:
             with pytest.raises(AuthenticationError, match="state"):
                 await client._login()
 
+    async def test_raises_with_captcha_pointer_when_login_page_has_turnstile(
+        self,
+    ) -> None:
+        """Auth0's 2026-12 captcha rollout flipped the login page to render a
+        Cloudflare Turnstile widget. Headless password login cannot satisfy
+        the widget's JS-generated token, so the client should fail fast with
+        a pointer to the refresh-token import workflow."""
+        client = Client("user@example.com", "password")
+        turnstile_html = (
+            '<html><form action="/u/login">'
+            '<input name="state" value="STATE_VALUE"/>'
+            '<div data-captcha-provider="auth0_v2" '
+            'data-captcha-sitekey="0x4AAAAAACwSuI5jPtwnNwc5">'
+            '</div></form></html>'
+        )
+        with aioresponses() as m:
+            m.get(_AUTHORIZE_URL_RE, status=200, body=turnstile_html)
+            with pytest.raises(AuthenticationError, match="captcha"):
+                await client._login()
+
     async def test_raises_when_credential_post_is_not_302(self) -> None:
         client = Client("user@example.com", "password")
         with aioresponses() as m:
