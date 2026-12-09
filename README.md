@@ -41,33 +41,34 @@ pip install "onekommafive[dev]"
 
 Since 2026-12 the vendor's Auth0 tenant renders a Cloudflare Turnstile widget on the login page. The widget is solved by a JavaScript challenge in the browser and submits a `captcha` field alongside the credentials, so a headless HTTP client cannot satisfy it. `Client._login()` detects the widget and raises `AuthenticationError` early.
 
-Bearer-token calls and `_refresh_token()` are unaffected. Existing token caches keep working; the integration only hurts the first-time login.
+Bearer-token calls and the refresh path to `/oauth/token` are unaffected. Existing token caches keep working; the captcha only hurts the first-time login.
 
-**Workflow for first-time setup:**
+**Recommended first-time setup — one interactive sign-in, then refresh-only forever:**
 
-1. Open <https://app.1komma5grad.com> in a regular browser and log in (the captcha solves there).
-2. In the DevTools console, read the refresh token out of the storage the web app writes it to (see <https://github.com/mrebbert/1komma5-ha> for the exact snippet and a one-click bookmarklet).
-3. Seed the SDK's token cache manually:
+1. Drive an interactive browser login once and capture the refresh token. The `onekommafive-login` console script does this with a single command; it uses your installed Chrome (or Edge, or Playwright's bundled Chromium) and prints only the refresh token to stdout:
 
-   ```python
-   import json
-   from pathlib import Path
-
-   cache = Path.home() / ".cache" / "onekommafive" / "cli_token.json"
-   cache.parent.mkdir(parents=True, exist_ok=True)
-   cache.write_text(json.dumps({
-       "_username": "user@example.com",
-       "refresh_token": "<token from step 2>",
-       "access_token": "",
-       "token_type": "Bearer",
-       "expires_in": 0,
-   }))
-   cache.chmod(0o600)
+   ```bash
+   pipx run --spec "onekommafive[login]" onekommafive-login > rt.txt
    ```
 
-4. Any subsequent `Client(...)` call picks up the cache and refreshes on first use.
+2. Hand the token to the SDK through `Client.from_refresh_token`. An explicit token always wins over any cache file at `token_cache`, so a reauth cycle after a server-side revocation replaces the stale token cleanly:
 
-The HA integration carries this as a config-flow option, see <https://github.com/mrebbert/1komma5-ha>.
+   ```python
+   from onekommafive import Client, Systems
+
+   async with Client.from_refresh_token(
+       "user@example.com",
+       "<token from step 1>",
+       token_cache="~/.cache/onekommafive/cli_token.json",
+   ) as client:
+       systems = await Systems(client).get_systems()
+   ```
+
+3. The SDK refreshes the access token on first use and persists any rotated refresh token back to `token_cache`. Later process starts load the cache off the event loop and run refresh-only against `/oauth/token`.
+
+If the refresh ever gets rejected (passwort reset, server-side revoke, tenant decides to rotate and the stored token is behind), `get_token()` raises `AuthenticationError` with a pointer to `onekommafive.browser_login`. Rerun step 1 and seed a new token.
+
+The Home Assistant integration carries the same flow as a config-flow option, see <https://github.com/mrebbert/1komma5-ha>.
 
 ## Quick start
 

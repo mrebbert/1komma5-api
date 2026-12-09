@@ -8,6 +8,49 @@ Full per-commit history: <https://github.com/mrebbert/1komma5-api/commits/main>.
 
 ## [Unreleased]
 
+## [1.6.2] - 2026-12-09
+
+### Added
+- `Client.from_refresh_token(username, refresh_token, *, session=None,
+  token_cache=None, …)` builds a refresh-only client for headless
+  setups. An explicit token always wins over any value the cache file
+  carries, so a reauth cycle after a server-side revocation replaces
+  the stale token cleanly.
+- `Client.refresh_token` property exposes the current refresh token so
+  callers can persist a rotated value to their own storage.
+- `Client.revoke()` calls `POST /oauth/revoke`, clears the in-memory
+  token set and the cache file. Transport errors are logged, not
+  raised.
+- `onekommafive.browser_login(channel="chrome", timeout=300)` drives
+  an interactive browser sign-in and returns the resulting refresh
+  token. Needs the new optional `[login]` extra (Playwright).
+- `onekommafive-login` console script runs the same flow from the
+  shell. Prints only the refresh token to stdout; status messages go
+  to stderr. Recommended invocation:
+  `pipx run --spec "onekommafive[login]" onekommafive-login`.
+
+### Changed
+- `Client` constructor no longer touches the filesystem. Cache reads
+  move to the first `await client.get_token()` and run via
+  `asyncio.to_thread`, so building a client inside the Home Assistant
+  event loop is safe.
+- Cache writes are atomic: a fresh temp file gets `chmod 600` on the
+  open file descriptor before any data lands on disk, then
+  `os.replace()` moves it onto the final path. The file is 0600 from
+  creation, never world-readable.
+- `_is_token_expiring` now treats every unusable token state (missing,
+  empty, non-JWT shape, bad signature, expired) as "expiring", so the
+  refresh path handles them uniformly. Previously a corrupted
+  `access_token` would crash `get_token` with `DecodeError: Not enough
+  segments`.
+- When the refresh call is rejected on a refresh-only client (no
+  password), `get_token` now raises `AuthenticationError("Refresh
+  token was rejected…")` instead of silently falling into a password
+  login that would hit the captcha. Password-based clients keep the
+  existing refresh-then-login fallback.
+- `repr(client)` no longer carries credential-shaped data. The output
+  stays `Client(username=…, gateway=…, has_tokens=…)`.
+
 ## [1.6.1] - 2026-12-09
 
 ### Changed

@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import contextlib
 import datetime
 import hashlib
 import json
@@ -31,6 +32,7 @@ from typing import Any, Literal, Self, cast
 import aiohttp
 import jwt
 from jwt import PyJWKSet
+from jwt.exceptions import PyJWTError
 
 from .errors import AuthenticationError, RequestError
 from .models import SupportedVersions, User
@@ -208,8 +210,76 @@ class Client:
             Path(token_cache).expanduser() if token_cache else None
         )
         self._retry_on_rate_limit = retry_on_rate_limit
-        if self._token_cache_path is not None:
-            self._load_token_cache()
+        self._cache_loaded: bool = False
+        # Deliberately no cache read here: the constructor stays free of
+        # blocking I/O so the client is safe to build inside a Home
+        # Assistant event loop. :meth:`get_token` loads on first use via
+        # :func:`asyncio.to_thread`.
+
+    @classmethod
+    def from_refresh_token(
+        cls,
+        username: str,
+        refresh_token: str,
+        *,
+        session: aiohttp.ClientSession | None = None,
+        token_cache: Path | str | None = None,
+        retry_on_rate_limit: bool = True,
+        gateway: Gateway | None = None,
+    ) -> Self:
+        """Build a refresh-only client from a refresh token.
+
+        Preferred entry point for headless setups since 2026-12, when the
+        vendor added a Cloudflare Turnstile captcha to the login page.
+        The caller brings a refresh token obtained from a browser login
+        (see :func:`onekommafive.browser_login` or the companion
+        ``onekommafive-login`` command) and the SDK runs refresh-only
+        against ``/oauth/token``.
+
+        The supplied ``refresh_token`` always wins over any value the
+        cache file at ``token_cache`` carries, so a reauth cycle after
+        a server-side token revocation replaces the stale token cleanly.
+        """
+        if not refresh_token:
+            raise ValueError("refresh_token must be a non-empty string")
+        self = cls(
+            username,
+            "",
+            session=session,
+            token_cache=token_cache,
+            retry_on_rate_limit=retry_on_rate_limit,
+            gateway=gateway,
+        )
+        self._token_set = {
+            "access_token": "",
+            "refresh_token": refresh_token,
+            "token_type": "Bearer",
+            "expires_in": 0,
+        }
+        # Mark cache "already handled": the explicit token takes precedence,
+        # the file (if any) must not shadow it on first :meth:`get_token`.
+        self._cache_loaded = True
+        return self
+
+    @property
+    def refresh_token(self) -> str | None:
+        """Current refresh token, or ``None`` when no token set is held.
+
+        Callers persist this value to replace a stale token in their own
+        storage after a reauth cycle. Home Assistant reads it off the
+        client right after the config-flow validation.
+        """
+        if self._token_set is None:
+            return None
+        value = self._token_set.get("refresh_token")
+        return value if isinstance(value, str) and value else None
+
+    def __repr__(self) -> str:
+        has_tokens = self._token_set is not None
+        return (
+            f"Client(username={self._username!r}, gateway={self._gateway!r}, "
+            f"has_tokens={has_tokens})"
+        )
 
     @property
     def gateway(self) -> Gateway:
@@ -252,9 +322,15 @@ class Client:
     async def get_token(self) -> str:
         """Return a valid Bearer access token, refreshing or logging in as needed.
 
-        Refreshes automatically within 60 s of expiry; falls back to a full
-        re-login if refresh fails.
+        On first use the token cache file (if any) is loaded off-loop.
+        Refreshes automatically within 60 s of expiry. A refresh failure
+        falls back to a full password login only when a password is
+        available; otherwise the refresh error surfaces unchanged so the
+        caller can prompt the user for a new refresh token.
         """
+        if not self._cache_loaded:
+            await self._ensure_cache_loaded()
+
         if self._token_set is None:
             return await self._login()
 
@@ -262,12 +338,51 @@ class Client:
             try:
                 return await self._refresh_token()
             except AuthenticationError:
+                if not self._password:
+                    # Refresh-only client (headless flow). No credentials
+                    # to retry with; the caller must obtain a new refresh
+                    # token from a browser login.
+                    self._token_set = None
+                    raise AuthenticationError(
+                        "Refresh token was rejected. Obtain a new refresh "
+                        "token from a browser login (see "
+                        "onekommafive.browser_login)."
+                    ) from None
                 _LOGGER.debug(
                     "Refresh failed for %s, falling back to full login", self._username
                 )
                 return await self._login()
 
         return cast(str, self._token_set["access_token"])
+
+    async def revoke(self) -> None:
+        """Revoke the current refresh token via ``POST /oauth/revoke``.
+
+        Clears the in-memory token set and the cache file afterwards,
+        whether or not the server-side call succeeded. Transport errors
+        are logged, not raised, so callers can safely wire this into a
+        ``close()`` / shutdown path.
+        """
+        rt = self.refresh_token
+        self._token_set = None
+        await self._ensure_cache_written()
+        if rt is None:
+            return
+        session = await self._ensure_session()
+        try:
+            async with session.post(
+                f"{_AUTH_BASE}/oauth/revoke",
+                json={"client_id": _CLIENT_ID, "token": rt},
+                timeout=_DEFAULT_TIMEOUT,
+            ) as response:
+                if response.status >= 400:
+                    _LOGGER.warning(
+                        "Token revoke returned HTTP %s for %s",
+                        response.status,
+                        self._username,
+                    )
+        except Exception as err:
+            _LOGGER.warning("Token revoke failed for %s: %s", self._username, err)
 
     async def get_user(self) -> User:
         """Fetch the profile of the currently authenticated user."""
@@ -422,45 +537,87 @@ class Client:
         )
         return decoded
 
-    def _load_token_cache(self) -> None:
-        """Populate ``self._token_set`` from the cache file when available.
-
-        Silently ignores: missing file, unreadable file, invalid JSON, and
-        cached tokens that belong to a different username (cache files are
-        per-user; mixing them is a privacy/security hazard).
-        """
+    def _load_token_cache_sync(self) -> dict[str, Any] | None:
+        """Blocking cache read, for use via :func:`asyncio.to_thread`."""
         if self._token_cache_path is None or not self._token_cache_path.exists():
-            return
+            return None
         try:
             data = json_lib.loads(self._token_cache_path.read_text())
         except (OSError, ValueError):
-            return
+            return None
         if data.get("_username") != self._username:
-            return
-        self._token_set = {k: v for k, v in data.items() if not k.startswith("_")}
+            return None
+        return {k: v for k, v in data.items() if not k.startswith("_")}
 
-    def _save_token_cache(self) -> None:
-        """Persist ``self._token_set`` to the cache file with ``chmod 600``."""
-        if self._token_cache_path is None or self._token_set is None:
+    async def _ensure_cache_loaded(self) -> None:
+        """Populate ``self._token_set`` from disk on first use, off the loop.
+
+        The explicit token set from :meth:`from_refresh_token` short-circuits
+        this: it sets ``_cache_loaded=True`` so the file (if any) does not
+        shadow the caller-provided value.
+        """
+        if self._cache_loaded:
             return
-        self._token_cache_path.parent.mkdir(parents=True, exist_ok=True)
+        self._cache_loaded = True
+        loaded = await asyncio.to_thread(self._load_token_cache_sync)
+        if loaded is not None and self._token_set is None:
+            self._token_set = loaded
+
+    def _write_token_cache_sync(self, payload: dict[str, Any] | None) -> None:
+        """Blocking cache write, for use via :func:`asyncio.to_thread`.
+
+        Writes atomically: fresh temp file next to the target, chmod 600
+        on the open file descriptor before any data lands on disk, then
+        :func:`os.replace` onto the final path. ``payload=None`` removes
+        the cache file if it exists (used by :meth:`revoke`).
+        """
+        if self._token_cache_path is None:
+            return
+        target = self._token_cache_path
+        if payload is None:
+            with contextlib.suppress(FileNotFoundError):
+                target.unlink()
+            return
+        target.parent.mkdir(parents=True, exist_ok=True)
+        tmp = target.with_suffix(target.suffix + ".tmp")
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        try:
+            with os.fdopen(fd, "w") as fh:
+                json_lib.dump(payload, fh)
+        except Exception:
+            with contextlib.suppress(FileNotFoundError):
+                tmp.unlink()
+            raise
+        os.replace(tmp, target)
+
+    async def _ensure_cache_written(self) -> None:
+        """Flush the current token set to disk (or remove the file), off loop."""
+        if self._token_cache_path is None:
+            return
+        if self._token_set is None:
+            await asyncio.to_thread(self._write_token_cache_sync, None)
+            return
         payload = {**self._token_set, "_username": self._username}
-        self._token_cache_path.write_text(json_lib.dumps(payload))
-        self._token_cache_path.chmod(0o600)
+        await asyncio.to_thread(self._write_token_cache_sync, payload)
 
     async def _is_token_expiring(self, before_seconds: int) -> bool:
         """Return ``True`` when the access token expires within *before_seconds*.
 
-        Also returns ``True`` if no token is stored or if the token is already
-        expired.
+        Returns ``True`` for every unusable token state — missing, empty
+        string, invalid JWT structure, wrong signature, expired — so the
+        refresh path handles all of them uniformly. Only a validly
+        decoded token with a future ``exp`` keeps returning ``False``.
         """
         if self._token_set is None:
+            return True
+        token = self._token_set.get("access_token")
+        if not isinstance(token, str) or not token:
             return True
         try:
             payload = await self._decode_token()
             expiry_threshold = datetime.datetime.now().timestamp() + before_seconds
             return cast(float, payload["exp"]) < expiry_threshold
-        except jwt.exceptions.ExpiredSignatureError:
+        except PyJWTError:
             return True
 
     async def _login(self) -> str:
@@ -569,7 +726,7 @@ class Client:
                 self._token_set = await token_response.json()
 
         _LOGGER.debug("OAuth2 PKCE login succeeded for %s", self._username)
-        self._save_token_cache()
+        await self._ensure_cache_written()
         assert self._token_set is not None
         return cast(str, self._token_set["access_token"])
 
@@ -602,5 +759,5 @@ class Client:
         # whole token set would clobber our still-valid refresh_token,
         # forcing a full password login on the next refresh cycle.
         self._token_set = {**self._token_set, **fresh}
-        self._save_token_cache()
+        await self._ensure_cache_written()
         return cast(str, self._token_set["access_token"])

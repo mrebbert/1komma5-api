@@ -435,15 +435,20 @@ class TestTokenCache:
         assert client._token_cache_path is None
         assert client._token_set is None
 
-    def test_load_populates_token_set_from_existing_file(self, tmp_path: Path) -> None:
+    async def test_load_populates_token_set_from_existing_file(
+        self, tmp_path: Path
+    ) -> None:
         cache = tmp_path / "token.json"
         cache.write_text(json.dumps({**FAKE_TOKEN_SET, "_username": "u@example.com"}))
 
         client = Client("u@example.com", "p", token_cache=cache)
+        # The constructor stays off disk; the load happens on first use.
+        assert client._token_set is None
+        await client._ensure_cache_loaded()
 
         assert client._token_set == FAKE_TOKEN_SET
 
-    def test_load_ignores_cache_for_different_user(self, tmp_path: Path) -> None:
+    async def test_load_ignores_cache_for_different_user(self, tmp_path: Path) -> None:
         """Cache files are bound to a single user; cross-user reads must be rejected."""
         cache = tmp_path / "token.json"
         cache.write_text(
@@ -451,17 +456,20 @@ class TestTokenCache:
         )
 
         client = Client("u@example.com", "p", token_cache=cache)
+        await client._ensure_cache_loaded()
 
         assert client._token_set is None
 
-    def test_load_silently_skips_missing_file(self, tmp_path: Path) -> None:
+    async def test_load_silently_skips_missing_file(self, tmp_path: Path) -> None:
         client = Client("u@example.com", "p", token_cache=tmp_path / "absent.json")
+        await client._ensure_cache_loaded()
         assert client._token_set is None
 
-    def test_load_silently_skips_corrupt_json(self, tmp_path: Path) -> None:
+    async def test_load_silently_skips_corrupt_json(self, tmp_path: Path) -> None:
         cache = tmp_path / "token.json"
         cache.write_text("not-valid-json{")
         client = Client("u@example.com", "p", token_cache=cache)
+        await client._ensure_cache_loaded()
         assert client._token_set is None
 
     def test_expanduser_resolves_tilde_in_path(
@@ -495,18 +503,19 @@ class TestTokenCache:
         mode = stat.S_IMODE(os.stat(cache).st_mode)
         assert mode == 0o600
 
-    def test_save_is_noop_without_token_set(self, tmp_path: Path) -> None:
+    async def test_save_is_noop_without_token_set(self, tmp_path: Path) -> None:
         cache = tmp_path / "token.json"
         client = Client("u@example.com", "p", token_cache=cache)
-        # token_set is None — no login happened — nothing to save
-        client._save_token_cache()
+        # token_set is None — no login happened — the file is removed if present,
+        # otherwise nothing is created.
+        await client._ensure_cache_written()
         assert not cache.exists()
 
-    def test_save_creates_parent_directories(self, tmp_path: Path) -> None:
+    async def test_save_creates_parent_directories(self, tmp_path: Path) -> None:
         cache = tmp_path / "nested" / "dir" / "token.json"
         client = Client("u@example.com", "p", token_cache=cache)
         client._token_set = FAKE_TOKEN_SET.copy()
-        client._save_token_cache()
+        await client._ensure_cache_written()
         assert cache.exists()
 
 

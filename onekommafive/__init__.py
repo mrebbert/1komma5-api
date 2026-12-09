@@ -19,6 +19,7 @@ Typical usage::
             print(f"Charger {charger.name()}: {charger.charging_mode().value}")
 """
 
+from .browser_login import BrowserLoginUnavailable, browser_login
 from .client import Client
 from .errors import ApiError, AuthenticationError, RequestError
 from .ev_charger import EVCharger
@@ -129,4 +130,6 @@ __all__ = [
     "ApiError",
     "AuthenticationError",
     "RequestError",
+    "browser_login",
+    "BrowserLoginUnavailable",
 ]
