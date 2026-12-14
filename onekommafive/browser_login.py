@@ -77,7 +77,7 @@ async def browser_login(
             Auth0 returned an error, or the token exchange failed.
     """
     try:
-        from playwright.async_api import async_playwright  # type: ignore[import-not-found]
+        from playwright.async_api import async_playwright  # type: ignore[import-not-found, unused-ignore]
     except ImportError as err:
         raise BrowserLoginUnavailable(
             "playwright is not installed. Install the optional extra: "
