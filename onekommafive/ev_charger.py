@@ -148,11 +148,16 @@ class EVCharger:
         return None
 
     def current_soc(self) -> float | None:
-        """Return the manually set target state-of-charge as a percentage (0–100).
+        """Return the manually entered current state-of-charge as a percentage (0–100).
+
+        This is the value a user types into the app (``manualSoc``) so that
+        smart charging can plan; it does not come from the vehicle. The
+        vehicle's own reading, when the wallbox provides one, is
+        :attr:`~onekommafive.models.LiveEvCharger.current_soc`.
 
         Returns ``None`` when the charger is not in
         :attr:`~onekommafive.models.ChargingMode.SMART_CHARGE` mode or when no
-        target SoC has been configured.
+        value has been entered.
         """
         if self.charging_mode() != ChargingMode.SMART_CHARGE:
             return None
@@ -196,13 +201,13 @@ class EVCharger:
         self._data["chargingMode"] = mode.value
 
     async def set_current_soc(self, soc: float) -> None:
-        """Set the manually controlled target state-of-charge.
+        """Set the manually entered current state-of-charge.
 
         Only effective in :attr:`~onekommafive.models.ChargingMode.SMART_CHARGE`
         mode; silently ignores calls in other modes.
 
         Args:
-            soc: Target SoC as a percentage between 0 and 100 (inclusive).
+            soc: Current SoC as a percentage between 0 and 100 (inclusive).
 
         Raises:
             RequestError: If the server returns a non-200 response.
