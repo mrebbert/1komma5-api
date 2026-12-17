@@ -757,19 +757,19 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/sites/{{siteId}}/subscription-eligibility",
+              "raw": "{{baseUrl}}/api/v2/sites/{{siteId}}/subscription-eligibility",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
-                "v1",
+                "v2",
                 "sites",
                 "{{siteId}}",
                 "subscription-eligibility"
               ]
             },
-            "description": "Which 1KOMMA5°Care add-on products the backend currently offers to the account. Returns a `subscriptions` list of {type, eligible, reason} entries — one per upsell product (observed: PV_SERVICE, MAINTENANCE_HEAT_PUMP). Eligibility is gated by a per-sales-order `eligibility1K5Care` tag maintained in CRM; `reason` carries the backend's explanation when `eligible` is false. Distinct from `Get subscriptions` (active contracts). Lives on the `heartbeat` host — note the different base URL."
+            "description": "Which 1KOMMA5°Care add-on products the backend currently offers to the account. Returns a `subscriptions` list of {type, eligible, reason, plan} entries, one per upsell product (observed: PV_SERVICE, MAINTENANCE_HEAT_PUMP, HEARTBEAT_AI). Eligibility is gated by a per-sales-order `eligibility1K5Care` tag maintained in CRM; `reason` carries the backend's explanation when `eligible` is false. The v2 payload adds a `plan` selector that distinguishes variants within a product type. Distinct from `Get subscriptions` (active contracts). Lives on the `heartbeat` host; note the different base URL."
           },
           "response": []
         }
@@ -965,10 +965,10 @@
               ],
               "path": [
                 "api",
-                "v1",
-                "systems",
+                "v2",
+                "sites",
                 "{{systemId}}",
-                "devices",
+                "assets",
                 "evs"
               ]
             },
@@ -989,9 +989,9 @@
               "path": [
                 "api",
                 "v1",
-                "systems",
+                "sites",
                 "{{systemId}}",
-                "devices",
+                "assets",
                 "ev-chargers"
               ]
             },
@@ -1044,10 +1044,10 @@
               ],
               "path": [
                 "api",
-                "v1",
-                "systems",
+                "v2",
+                "sites",
                 "{{systemId}}",
-                "devices",
+                "assets",
                 "evs",
                 "{{evId}}"
               ]
@@ -1077,10 +1077,10 @@
               ],
               "path": [
                 "api",
-                "v1",
-                "systems",
+                "v2",
+                "sites",
                 "{{systemId}}",
-                "devices",
+                "assets",
                 "evs",
                 "{{evId}}"
               ]
@@ -1110,10 +1110,10 @@
               ],
               "path": [
                 "api",
-                "v1",
-                "systems",
+                "v2",
+                "sites",
                 "{{systemId}}",
-                "devices",
+                "assets",
                 "evs",
                 "{{evId}}"
               ]
@@ -1143,10 +1143,10 @@
               ],
               "path": [
                 "api",
-                "v1",
-                "systems",
+                "v2",
+                "sites",
                 "{{systemId}}",
-                "devices",
+                "assets",
                 "evs",
                 "{{evId}}"
               ]
@@ -1185,6 +1185,53 @@
               ]
             },
             "description": "Bind this EV to the physical wallbox with the given UUID. 1:1 exclusive: setting chargerId on EV B automatically releases whichever EV A was previously bound to the same wallbox. The app UI offers only a switch, no separate unassign."
+          },
+          "response": []
+        },
+        {
+          "name": "Get EV (by id)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v2/sites/{{systemId}}/assets/evs/{{evId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v2",
+                "sites",
+                "{{systemId}}",
+                "assets",
+                "evs",
+                "{{evId}}"
+              ]
+            },
+            "description": "Single EV (vehicle-side profile) by id. Shape identical to one element of `List EV chargers`; the mobile app hits this when a user opens a specific vehicle detail screen. Returns `manualSoc` (decimal 0..1), `manualSocTimestamp`, `chargingMode`, `targetSoc`, `departureTime`, `defaultSoc`, `connectionStatus.status`, `dataSource`, `chargerId`, `evChargingSessionsSupported`. The last flag gates whether `/ev-charging-sessions/active` ever returns data for this EV. Not wrapped by the Python SDK; iterate `get_ev_chargers()` instead. This request is here for ad-hoc inspection."
+          },
+          "response": []
+        },
+        {
+          "name": "List active EV charging sessions",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/sites/{{siteId}}/ev-charging-sessions/active",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "sites",
+                "{{siteId}}",
+                "ev-charging-sessions",
+                "active"
+              ]
+            },
+            "description": "Vendor-orchestrated charging sessions, not raw wallbox power flow. Returns `{\"sessions\": []}` on accounts whose EV asset carries `connectionStatus.status = \"UNKNOWN\"` and `dataSource = \"USER_INPUT\"`, the two markers of a non-vendor-integrated vehicle (no VW WeConnect, Tesla API or similar OEM link); the per-EV flag `evChargingSessionsSupported` (see `Get EV (by id)`) also gates this. On gated accounts the response stays empty even while the wallbox is actively charging (verified 2026-09-29: ~11 kW on `liveHeroView.evChargersAggregated.power`, this endpoint `[]` throughout). To see a populated response, the account needs an OEM-integrated EV and a wallbox with `evChargingSessionsSupported: true`. Shape of a populated session is unknown until such an account is available. Not wrapped by the Python SDK; see `API.md` → *Endpoints observed but not wrapped* and `docs/faq.md` → *`/ev-charging-sessions/active` returns `{\"sessions\": []}` even while my EV is charging*."
           },
           "response": []
         }
