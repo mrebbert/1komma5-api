@@ -48,6 +48,7 @@ from tests.fixtures import (
     FAKE_SYSTEM_ID,
     FAKE_USER_ID,
     make_active_features_data,
+    make_active_features_data_direct,
     make_client,
     make_comparison_price_data,
     make_customer_data,
@@ -85,6 +86,7 @@ from tests.fixtures import (
 
 _BASE = "https://heartbeat.1komma5grad.com"
 _IDENTITY_BASE = "https://customer-identity.1komma5grad.com"
+_BFF_BASE = "https://heartbeat-bff.1komma5grad.com"
 _SYSTEM_BASE = f"{_BASE}/api/v1/systems/{FAKE_SYSTEM_ID}"
 _SYSTEM_BASE_V2 = f"{_BASE}/api/v2/systems/{FAKE_SYSTEM_ID}"
 _SYSTEM_BASE_V3 = f"{_BASE}/api/v3/systems/{FAKE_SYSTEM_ID}"
@@ -984,12 +986,28 @@ class TestGetActiveFeatures:
 
     _CUSTOMER_ID = "cust-0001"
 
-    def _url(self) -> str:
+    def _direct_url(self) -> str:
         return f"{_IDENTITY_BASE}/api/v2/customers/{self._CUSTOMER_ID}/sites/{FAKE_SYSTEM_ID}/active-features"
 
-    async def test_returns_list_of_feature_codes(self) -> None:
+    def _bff_url(self) -> str:
+        return f"{_BFF_BASE}/v1/active-features/sites/{FAKE_SYSTEM_ID}?customerId={self._CUSTOMER_ID}"
+
+    async def test_returns_bare_list_from_direct_route(self) -> None:
         with aioresponses() as m:
-            m.get(_u(self._url()), payload=make_active_features_data(), status=200)
+            m.get(_u(self._direct_url()), payload=make_active_features_data_direct(), status=200)
+            features = await _make_system().get_active_features(self._CUSTOMER_ID)
+            assert features == [
+                "DYNAMIC_TARIFF",
+                "TIME_OF_USE_OPTIMIZATION",
+                "SMART_CHARGING",
+            ]
+
+    async def test_returns_wrapped_features_from_bff_route(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setenv("ONEKOMMAFIVE_GATEWAY", "bff")
+        with aioresponses() as m:
+            m.get(_u(self._bff_url()), payload=make_active_features_data(), status=200)
             features = await _make_system().get_active_features(self._CUSTOMER_ID)
             assert features == [
                 "DYNAMIC_TARIFF",
@@ -999,17 +1017,17 @@ class TestGetActiveFeatures:
 
     async def test_returns_empty_list_when_no_features(self) -> None:
         with aioresponses() as m:
-            m.get(_u(self._url()), payload={"features": []}, status=200)
+            m.get(_u(self._direct_url()), payload=[], status=200)
             assert await _make_system().get_active_features(self._CUSTOMER_ID) == []
 
     async def test_handles_missing_features_key(self) -> None:
         with aioresponses() as m:
-            m.get(_u(self._url()), payload={}, status=200)
+            m.get(_u(self._direct_url()), payload={}, status=200)
             assert await _make_system().get_active_features(self._CUSTOMER_ID) == []
 
     async def test_raises_on_server_error(self) -> None:
         with aioresponses() as m:
-            m.get(_u(self._url()), payload={"error": "error"}, status=500)
+            m.get(_u(self._direct_url()), payload={"error": "error"}, status=500)
             with pytest.raises(RequestError, match="Failed to get active features"):
                 await _make_system().get_active_features(self._CUSTOMER_ID)
 

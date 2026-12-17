@@ -274,15 +274,21 @@ def make_device_gateways_data() -> dict:
     }
 
 
+_ACTIVE_FEATURES = [
+    "DYNAMIC_TARIFF",
+    "TIME_OF_USE_OPTIMIZATION",
+    "SMART_CHARGING",
+]
+
+
 def make_active_features_data() -> dict:
-    """Return an /active-features v2 response."""
-    return {
-        "features": [
-            "DYNAMIC_TARIFF",
-            "TIME_OF_USE_OPTIMIZATION",
-            "SMART_CHARGING",
-        ]
-    }
+    """Return the BFF-route response for /v1/active-features/sites/{siteId}."""
+    return {"features": list(_ACTIVE_FEATURES)}
+
+
+def make_active_features_data_direct() -> list[str]:
+    """Return the direct-route response for /api/v2/customers/{cid}/sites/{sid}/active-features."""
+    return list(_ACTIVE_FEATURES)
 
 
 def make_ev_data(

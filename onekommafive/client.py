@@ -185,6 +185,7 @@ class Client:
 
     HEARTBEAT_API: str = HEARTBEAT_API
     IDENTITY_API: str = _IDENTITY_API
+    BFF_API: str = _BFF_API
 
     def __init__(
         self,
