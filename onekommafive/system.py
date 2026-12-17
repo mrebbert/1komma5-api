@@ -172,13 +172,30 @@ class System:
 
         ``customer_id`` is available via :meth:`get_details`
         (``SystemDetails.customer_id``).
+
+        The BFF route the vendor's app uses (``/v1/active-features/sites/{siteId}``)
+        wraps the list under a ``features`` key; the direct route
+        (``/api/v2/customers/{cid}/sites/{sid}/active-features`` on the
+        identity host) returns a bare list. Both are accepted.
         """
+        if self._client.gateway == "bff":
+            url = f"{self._client.BFF_API}/v1/active-features/sites/{self.id()}"
+            params: dict[str, str] | None = {"customerId": customer_id}
+        else:
+            url = (
+                f"{self._client.IDENTITY_API}/api/v2/customers/{customer_id}"
+                f"/sites/{self.id()}/active-features"
+            )
+            params = None
         data = await self._client._request(
             "GET",
-            f"{self._client.IDENTITY_API}/api/v2/customers/{customer_id}/sites/{self.id()}/active-features",
+            url,
+            params=params,
             error_label="Failed to get active features",
         )
-        return list(data.get("features", []))
+        if isinstance(data, dict):
+            return list(data.get("features", []))
+        return list(data)
 
     # ------------------------------------------------------------------
     # Live data
