@@ -171,27 +171,17 @@ class System:
         """Return active feature flags for this site (e.g. ``"DYNAMIC_TARIFF"``).
 
         ``customer_id`` is available via :meth:`get_details`
-        (``SystemDetails.customer_id``).
-
-        The BFF route the vendor's app uses (``/v1/active-features/sites/{siteId}``)
-        wraps the list under a ``features`` key; the direct route
-        (``/api/v2/customers/{cid}/sites/{sid}/active-features`` on the
-        identity host) returns a bare list. Both are accepted.
+        (``SystemDetails.customer_id``). The BFF route wraps the list
+        under a ``features`` key; the direct route returns a bare list.
         """
         if self._client.gateway == "bff":
             url = f"{self._client.BFF_API}/v1/active-features/sites/{self.id()}"
-            params: dict[str, str] | None = {"customerId": customer_id}
+            params = {"customerId": customer_id}
         else:
-            url = (
-                f"{self._client.IDENTITY_API}/api/v2/customers/{customer_id}"
-                f"/sites/{self.id()}/active-features"
-            )
-            params = None
+            url = f"{self._client.IDENTITY_API}/api/v2/customers/{customer_id}/sites/{self.id()}/active-features"
+            params = {}
         data = await self._client._request(
-            "GET",
-            url,
-            params=params,
-            error_label="Failed to get active features",
+            "GET", url, params=params, error_label="Failed to get active features"
         )
         if isinstance(data, dict):
             return list(data.get("features", []))
@@ -402,13 +392,8 @@ class System:
         """Fetch the contractual electricity-price guarantee for this customer.
 
         ``customer_id`` is available via :meth:`get_details`
-        (``SystemDetails.customer_id``).
-
-        The BFF route the vendor's app uses is
-        ``/v1/energy-markets/sites/{siteId}/price-guarantee?customerId=…``
-        (short keys ``value``/``unit``/``version``); the direct route is
-        ``/api/v1/customers/{cid}/price-guarantee?systemId=…`` on the
-        identity host (keys ``priceGuaranteeValue`` etc.). Both are accepted.
+        (``SystemDetails.customer_id``). BFF and direct routes use different
+        key names; :meth:`PriceGuarantee.from_dict` reads both.
         """
         if self._client.gateway == "bff":
             url = f"{self._client.BFF_API}/v1/energy-markets/sites/{self.id()}/price-guarantee"
@@ -417,10 +402,7 @@ class System:
             url = f"{self._client.IDENTITY_API}/api/v1/customers/{customer_id}/price-guarantee"
             params = {"systemId": self.id()}
         data = await self._client._request(
-            "GET",
-            url,
-            params=params,
-            error_label="Failed to get price guarantee",
+            "GET", url, params=params, error_label="Failed to get price guarantee"
         )
         return PriceGuarantee.from_dict(data)
 
