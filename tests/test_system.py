@@ -70,6 +70,7 @@ from tests.fixtures import (
     make_price_customizations_data,
     make_price_data,
     make_price_guarantee_data,
+    make_price_guarantee_data_bff,
     make_self_sufficiency_events_data,
     make_site_details_data,
     make_smart_meter_data,
@@ -1193,11 +1194,12 @@ class TestGetComparisonPrice:
 
 class TestGetPriceGuarantee:
     _CUSTOMER_ID = "cust-0001"
-    _URL = f"{_IDENTITY_BASE}/api/v1/customers/{_CUSTOMER_ID}/price-guarantee"
+    _DIRECT_URL = f"{_IDENTITY_BASE}/api/v1/customers/{_CUSTOMER_ID}/price-guarantee"
+    _BFF_URL = f"{_BFF_BASE}/v1/energy-markets/sites/{FAKE_SYSTEM_ID}/price-guarantee"
 
-    async def test_returns_guarantee_and_systemid_query(self) -> None:
+    async def test_returns_guarantee_with_systemid_query_on_direct_route(self) -> None:
         with aioresponses() as m:
-            m.get(_u(self._URL), payload=make_price_guarantee_data(), status=200)
+            m.get(_u(self._DIRECT_URL), payload=make_price_guarantee_data(), status=200)
             result = await _make_system().get_price_guarantee(self._CUSTOMER_ID)
             assert isinstance(result, PriceGuarantee)
             assert result.value == pytest.approx(12)
@@ -1205,10 +1207,24 @@ class TestGetPriceGuarantee:
             assert result.version == "DE_PRICE_GUARANTEE_V2"
             assert f"systemId={FAKE_SYSTEM_ID}" in _recorded_url(m, 0)
 
+    async def test_returns_guarantee_with_customerid_query_on_bff_route(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setenv("ONEKOMMAFIVE_GATEWAY", "bff")
+        with aioresponses() as m:
+            m.get(_u(self._BFF_URL), payload=make_price_guarantee_data_bff(), status=200)
+            result = await _make_system().get_price_guarantee(self._CUSTOMER_ID)
+            assert result.value == pytest.approx(12)
+            assert result.unit == "ct/kWh"
+            assert result.version == "NONE"
+            assert f"customerId={self._CUSTOMER_ID}" in _recorded_url(m, 0)
+
     async def test_handles_null_value(self) -> None:
         with aioresponses() as m:
             m.get(
-                _u(self._URL), payload=make_price_guarantee_data(value=None), status=200
+                _u(self._DIRECT_URL),
+                payload=make_price_guarantee_data(value=None),
+                status=200,
             )
             result = await _make_system().get_price_guarantee(self._CUSTOMER_ID)
             assert result.value is None
@@ -1216,7 +1232,7 @@ class TestGetPriceGuarantee:
 
     async def test_raises_on_server_error(self) -> None:
         with aioresponses() as m:
-            m.get(_u(self._URL), payload={}, status=500)
+            m.get(_u(self._DIRECT_URL), payload={}, status=500)
             with pytest.raises(RequestError, match="Failed to get price guarantee"):
                 await _make_system().get_price_guarantee(self._CUSTOMER_ID)
 

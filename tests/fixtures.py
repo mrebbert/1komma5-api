@@ -634,7 +634,7 @@ def make_comparison_price_data(amount: str = "0.274") -> dict:
 
 
 def make_price_guarantee_data(value: int | None = 12) -> dict:
-    """Return a /customers/{cid}/price-guarantee v1 response payload."""
+    """Return the direct-route response for /customers/{cid}/price-guarantee."""
     if value is None:
         return {
             "priceGuaranteeUnit": None,
@@ -646,6 +646,13 @@ def make_price_guarantee_data(value: int | None = 12) -> dict:
         "priceGuaranteeValue": value,
         "priceGuaranteeVersion": "DE_PRICE_GUARANTEE_V2",
     }
+
+
+def make_price_guarantee_data_bff(value: int | None = 12) -> dict:
+    """Return the BFF-route response for /v1/energy-markets/sites/{siteId}/price-guarantee."""
+    if value is None:
+        return {"unit": None, "value": None, "version": None}
+    return {"unit": "ct/kWh", "value": value, "version": "NONE"}
 
 
 def make_wallboxes_data() -> list[dict]:
