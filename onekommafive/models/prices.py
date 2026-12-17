@@ -71,9 +71,10 @@ class ComparisonPrice:
 class PriceGuarantee:
     """Contractual electricity-price guarantee.
 
-    Returned by :meth:`~onekommafive.System.get_price_guarantee`
-    (``GET /api/v1/customers/{cid}/price-guarantee?systemId={id}``,
-    on the ``customer-identity`` host).
+    Returned by :meth:`~onekommafive.System.get_price_guarantee`. The BFF
+    route serves short keys (``value``/``unit``/``version``); the direct
+    route on the ``customer-identity`` host keeps the legacy
+    ``priceGuarantee*`` keys. Both are accepted.
     """
 
     value: float | None
@@ -89,11 +90,11 @@ class PriceGuarantee:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "PriceGuarantee":
-        val = data.get("priceGuaranteeValue")
+        val = data.get("value", data.get("priceGuaranteeValue"))
         return cls(
             value=float(val) if val is not None else None,
-            unit=data.get("priceGuaranteeUnit"),
-            version=data.get("priceGuaranteeVersion"),
+            unit=data.get("unit", data.get("priceGuaranteeUnit")),
+            version=data.get("version", data.get("priceGuaranteeVersion")),
             raw=data,
         )
 

@@ -402,14 +402,24 @@ class System:
         """Fetch the contractual electricity-price guarantee for this customer.
 
         ``customer_id`` is available via :meth:`get_details`
-        (``SystemDetails.customer_id``). Sits on the ``customer-identity``
-        host and requires ``systemId`` as a query parameter (server quirk —
-        the customer scope alone is not sufficient).
+        (``SystemDetails.customer_id``).
+
+        The BFF route the vendor's app uses is
+        ``/v1/energy-markets/sites/{siteId}/price-guarantee?customerId=…``
+        (short keys ``value``/``unit``/``version``); the direct route is
+        ``/api/v1/customers/{cid}/price-guarantee?systemId=…`` on the
+        identity host (keys ``priceGuaranteeValue`` etc.). Both are accepted.
         """
+        if self._client.gateway == "bff":
+            url = f"{self._client.BFF_API}/v1/energy-markets/sites/{self.id()}/price-guarantee"
+            params = {"customerId": customer_id}
+        else:
+            url = f"{self._client.IDENTITY_API}/api/v1/customers/{customer_id}/price-guarantee"
+            params = {"systemId": self.id()}
         data = await self._client._request(
             "GET",
-            f"{self._client.IDENTITY_API}/api/v1/customers/{customer_id}/price-guarantee",
-            params={"systemId": self.id()},
+            url,
+            params=params,
             error_label="Failed to get price guarantee",
         )
         return PriceGuarantee.from_dict(data)
