@@ -47,7 +47,7 @@ class Systems:
         """
         data = await self._client._request(
             "GET",
-            f"{self._client.HEARTBEAT_API}/api/v2/systems",
+            self._client.heartbeat_url("v2", "systems"),
             error_label="Failed to get systems",
         )
         raw_systems = cast(list[dict[str, Any]], data.get("data", []))
@@ -68,7 +68,7 @@ class Systems:
         """
         data = await self._client._request(
             "GET",
-            f"{self._client.HEARTBEAT_API}/api/v2/systems/{system_id}",
+            self._client.heartbeat_url("v2", "systems", system_id),
             error_label=f"Failed to get system {system_id!r}",
         )
         return System(self._client, cast(dict[str, Any], data))

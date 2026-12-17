@@ -95,6 +95,11 @@ _RATE_LIMIT_BASE_DELAY = 2.0
 _RATE_LIMIT_SIGNATURE = "Exceeded rate limits"
 
 
+def _join_url(base: str, parts: tuple[str, ...]) -> str:
+    """Append ``parts`` to ``base`` with ``/`` separators; no-op when ``parts`` is empty."""
+    return base + ("/" + "/".join(parts) if parts else "")
+
+
 def _is_rate_limited(status: int, body: str) -> bool:
     """Detect vendor-side rate-limit responses.
 
@@ -299,6 +304,18 @@ class Client:
             if url.startswith(prefix):
                 return f"{_BFF_API}/{service}/{url[len(prefix) :]}"
         return url
+
+    def heartbeat_url(self, version: str, *parts: str) -> str:
+        """Build a Heartbeat URL (``/api/{version}/...``). Rewriting to BFF happens in ``_request``."""
+        return _join_url(f"{self.HEARTBEAT_API}/api/{version}", parts)
+
+    def identity_url(self, version: str, *parts: str) -> str:
+        """Build a customer-identity URL (``/api/{version}/...``). Rewriting to BFF happens in ``_request``."""
+        return _join_url(f"{self.IDENTITY_API}/api/{version}", parts)
+
+    def bff_url(self, version: str, *parts: str) -> str:
+        """Build a BFF-native URL; bypasses ``_gateway_url`` rewriting."""
+        return _join_url(f"{self.BFF_API}/{version}", parts)
 
     async def __aenter__(self) -> Self:
         return self

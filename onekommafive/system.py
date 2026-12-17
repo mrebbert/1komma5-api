@@ -92,12 +92,12 @@ class System:
     # ------------------------------------------------------------------
 
     def _systems_url(self, version: str, *parts: str) -> str:
-        base = f"{self._client.HEARTBEAT_API}/api/{version}/systems/{self.id()}"
-        return base + ("/" + "/".join(parts) if parts else "")
+        """Heartbeat URL scoped to this system (``/api/{version}/systems/{id}/...``)."""
+        return self._client.heartbeat_url(version, "systems", self.id(), *parts)
 
     def _sites_url(self, version: str, *parts: str) -> str:
-        base = f"{self._client.HEARTBEAT_API}/api/{version}/sites/{self.id()}"
-        return base + ("/" + "/".join(parts) if parts else "")
+        """Heartbeat URL scoped to this site (``/api/{version}/sites/{id}/...``)."""
+        return self._client.heartbeat_url(version, "sites", self.id(), *parts)
 
     # ------------------------------------------------------------------
     # Identity
@@ -161,7 +161,7 @@ class System:
         """
         data = await self._client._request(
             "GET",
-            f"{self._client.HEARTBEAT_API}/api/v2/device-gateways",
+            self._client.heartbeat_url("v2", "device-gateways"),
             params={"systemId": self.id()},
             error_label="Failed to get device gateways",
         )
@@ -175,10 +175,10 @@ class System:
         under a ``features`` key; the direct route returns a bare list.
         """
         if self._client.gateway == "bff":
-            url = f"{self._client.BFF_API}/v1/active-features/sites/{self.id()}"
+            url = self._client.bff_url("v1", "active-features", "sites", self.id())
             params = {"customerId": customer_id}
         else:
-            url = f"{self._client.IDENTITY_API}/api/v2/customers/{customer_id}/sites/{self.id()}/active-features"
+            url = self._client.identity_url("v2", "customers", customer_id, "sites", self.id(), "active-features")
             params = {}
         data = await self._client._request(
             "GET", url, params=params, error_label="Failed to get active features"
@@ -382,7 +382,7 @@ class System:
         """Fetch the site's grid-supplier comparison price (EUR/kWh)."""
         data = await self._client._request(
             "GET",
-            f"{self._client.HEARTBEAT_API}/api/v2/comparison-price",
+            self._client.heartbeat_url("v2", "comparison-price"),
             params={"siteId": self.id()},
             error_label="Failed to get comparison price",
         )
@@ -396,10 +396,10 @@ class System:
         key names; :meth:`PriceGuarantee.from_dict` reads both.
         """
         if self._client.gateway == "bff":
-            url = f"{self._client.BFF_API}/v1/energy-markets/sites/{self.id()}/price-guarantee"
+            url = self._client.bff_url("v1", "energy-markets", "sites", self.id(), "price-guarantee")
             params = {"customerId": customer_id}
         else:
-            url = f"{self._client.IDENTITY_API}/api/v1/customers/{customer_id}/price-guarantee"
+            url = self._client.identity_url("v1", "customers", customer_id, "price-guarantee")
             params = {"systemId": self.id()}
         data = await self._client._request(
             "GET", url, params=params, error_label="Failed to get price guarantee"
@@ -456,7 +456,7 @@ class System:
         """
         data = await self._client._request(
             "GET",
-            f"{self._client.HEARTBEAT_API}/api/v2/energy-trader",
+            self._client.heartbeat_url("v2", "energy-trader"),
             params={"siteId": self.id()},
             error_label="Failed to get energy trader",
         )
@@ -478,7 +478,7 @@ class System:
         """
         data = await self._client._request(
             "GET",
-            f"{self._client.HEARTBEAT_API}/api/v3/heartbeat-prices",
+            self._client.heartbeat_url("v3", "heartbeat-prices"),
             params={"siteId": self.id()},
             error_label="Failed to get heartbeat prices",
         )
@@ -492,7 +492,7 @@ class System:
         """
         data = await self._client._request(
             "GET",
-            f"{self._client.HEARTBEAT_API}/api/v1/energy-trader-savings/{self.id()}/month",
+            self._client.heartbeat_url("v1", "energy-trader-savings", self.id(), "month"),
             error_label="Failed to get monthly trading savings",
         )
         return MonthlyTradingSavings.from_dict(data)
@@ -508,7 +508,7 @@ class System:
         """
         data = await self._client._request(
             "GET",
-            f"{self._client.HEARTBEAT_API}/api/v2/heartbeat-ai/summary",
+            self._client.heartbeat_url("v2", "heartbeat-ai", "summary"),
             params={"siteId": self.id(), "resolution": resolution},
             error_label="Failed to get Heartbeat AI summary",
         )
@@ -526,7 +526,7 @@ class System:
     ) -> OptimizationEvents:
         data = await self._client._request(
             "GET",
-            f"{self._client.HEARTBEAT_API}/api/v1/heartbeat-ai/optimizations",
+            self._client.heartbeat_url("v1", "heartbeat-ai", "optimizations"),
             params={
                 "siteId": self.id(),
                 "from": start.strftime("%Y-%m-%dT%H:%M:%S.000Z"),
@@ -574,7 +574,7 @@ class System:
         """
         data = await self._client._request(
             "GET",
-            f"{self._client.HEARTBEAT_API}/api/v1/heartbeat-ai/self-sufficiency",
+            self._client.heartbeat_url("v1", "heartbeat-ai", "self-sufficiency"),
             params={
                 "siteId": self.id(),
                 "from": start.strftime("%Y-%m-%dT%H:%M:%S.000Z"),
@@ -611,7 +611,7 @@ class System:
         """
         data = await self._client._request(
             "GET",
-            f"{self._client.IDENTITY_API}/api/v3/customers/{customer_id}",
+            self._client.identity_url("v3", "customers", customer_id),
             error_label="Failed to get customer",
         )
         return Customer.from_dict(data)
@@ -655,7 +655,7 @@ class System:
         """
         data = await self._client._request(
             "GET",
-            f"{self._client.IDENTITY_API}/api/v1/customers/{customer_id}/subscriptions",
+            self._client.identity_url("v1", "customers", customer_id, "subscriptions"),
             error_label="Failed to get subscriptions",
         )
         return SubscriptionsList.from_dict(data)
@@ -669,7 +669,7 @@ class System:
         user = await self._client.get_user()
         data = await self._client._request(
             "GET",
-            f"{self._client.HEARTBEAT_API}/api/v1/users/{user.id}/notifications/latest",
+            self._client.heartbeat_url("v1", "users", user.id, "notifications", "latest"),
             params={"systemId": self.id()},
             error_label="Failed to get notifications",
         )

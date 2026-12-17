@@ -52,10 +52,24 @@ VERSION_RE = re.compile(r"/api/(v\d+)/((?:[^\s\"'])+)")
 
 # Regex: capture `_systems_url("vN", "part1", "part2", ...)` and `_sites_url(...)`
 # invocations that the System class uses since the v0.1.21 refactor — the literal
-# URL no longer appears at the call site, only the helper invocation.
+# URL no longer appears at the call site, only the helper invocation. Matches
+# five helpers: the System-scoped ``_systems_url``/``_sites_url`` on ``System``
+# and the three host-scoped helpers on ``Client`` (``heartbeat_url``,
+# ``identity_url``, ``bff_url``). Arguments beyond the version may be either
+# string literals (``"foo"``) or inline expressions (``self.id()``,
+# ``customer_id``) which collapse to ``{id}`` in the normalised path.
 HELPER_RE = re.compile(
-    r"_(systems|sites)_url\(\s*\"(v\d+)\"((?:\s*,\s*\"[^\"]+\")*)\s*\)"
+    r"\.(heartbeat_url|identity_url|bff_url|_systems_url|_sites_url)"
+    r"\(\s*\"(v\d+)\"((?:\s*,\s*(?:\"[^\"]+\"|[A-Za-z_][A-Za-z0-9_.()\[\]]*))*)\s*\)"
 )
+
+_HELPER_SCOPE = {
+    "_systems_url": "systems/{id}",
+    "_sites_url": "sites/{id}",
+    "heartbeat_url": "",
+    "identity_url": "",
+    "bff_url": "bff",
+}
 
 
 def _normalise(path: str) -> str:
@@ -106,8 +120,15 @@ def parse_client_versions() -> dict[str, tuple[str, str, str]]:
                 _record(found, _normalise(rest), ver, rest, src.name)
             for m in HELPER_RE.finditer(line):
                 kind, ver, parts_str = m.group(1), m.group(2), m.group(3)
-                parts = re.findall(r'"([^"]+)"', parts_str)
-                path = f"{kind}/{{id}}" + ("/" + "/".join(parts) if parts else "")
+                parts = [
+                    pm.group(1) if pm.group(1) is not None else "{id}"
+                    for pm in re.finditer(
+                        r'"([^"]+)"|([A-Za-z_][A-Za-z0-9_.()\[\]]*)', parts_str
+                    )
+                ]
+                scope = _HELPER_SCOPE[kind]
+                segments = [s for s in (scope, *parts) if s]
+                path = "/".join(segments)
                 _record(found, path, ver, path, src.name)
     return found
 

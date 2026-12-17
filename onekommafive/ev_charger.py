@@ -172,11 +172,7 @@ class EVCharger:
 
     def _url(self) -> str:
         """Return the device endpoint URL for this charger."""
-        return (
-            f"{self._client.HEARTBEAT_API}"
-            f"/api/v2/sites/{self._system.id()}"
-            f"/assets/evs/{self.id()}"
-        )
+        return self._client.heartbeat_url("v2", "sites", self._system.id(), "assets", "evs", self.id())
 
     async def set_charging_mode(self, mode: ChargingMode) -> None:
         """Change the charging strategy of this EV charger.
