@@ -8,6 +8,47 @@ Full per-commit history: <https://github.com/mrebbert/1komma5-api/commits/main>.
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-17
+
+### Added
+- `Client.heartbeat_url(version, *parts)` and `Client.identity_url(...)`
+  build host-scoped URLs for the two legacy hosts; `_gateway_url`
+  rewrites them to the BFF at request time, as before.
+- `Client.bff_url(version, *parts)` builds BFF-native URLs that bypass
+  the legacy rewrite. Use it when the endpoint has no legacy
+  equivalent.
+- `Client.BFF_API` class attribute exposes the BFF host for callers
+  that need the raw value.
+
+### Changed
+- `System.get_active_features(customer_id)` now calls the BFF-native
+  path `/v1/active-features/sites/{site_id}` when the BFF gateway is
+  active (the Flutter app's own route). The direct-gateway fallback
+  keeps the legacy identity path. The reader accepts both response
+  shapes (`{"features": [...]}` on BFF, bare list on direct).
+- `System.get_price_guarantee(customer_id)` now calls the BFF-native
+  path `/v1/energy-markets/sites/{site_id}/price-guarantee` on BFF.
+  The reader (`PriceGuarantee.from_dict`) accepts the short BFF keys
+  (`value`/`unit`/`version`) alongside the legacy
+  `priceGuaranteeValue`/`Unit`/`Version`.
+- URL construction in `System`, `Systems` and `EVCharger` now goes
+  through the new `Client` URL helpers (plus the existing
+  `_systems_url`/`_sites_url` which delegate to `heartbeat_url`). No
+  inline host-prefix f-strings remain in the library.
+
+### Fixed
+- `System.get_active_features` under `gateway="direct"` previously
+  called `.get("features", [])` on the direct route's bare-list
+  response and raised `AttributeError`. The reader now accepts both
+  shapes, so the direct-gateway fallback works end-to-end.
+
+### Internal
+- `scripts/probe_versions.py` now recognises all five URL helpers
+  (`_systems_url`, `_sites_url`, `heartbeat_url`, `identity_url`,
+  `bff_url`) and inline non-string arguments like `self.id()`. The
+  parser sees 41 endpoint templates, up from 38; the previous
+  blind-spot on `ev_charger.py`'s multi-line PATCH URL is gone.
+
 ## [1.6.2] - 2026-12-09
 
 ### Added
