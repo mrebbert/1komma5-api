@@ -101,6 +101,7 @@ SYSTEM_METHODS: list[tuple[str, tuple[Any, ...]]] = [
     ("get_subscriptions", ("cust-1",)),
     ("get_notifications", ()),
     ("get_notification_settings", ()),
+    ("get_active_ev_charging_sessions", ()),
 ]
 
 
@@ -150,6 +151,8 @@ EV_ACCESSORS = [
     "model",
     "capacity_wh",
     "min_charging_current_a",
+    "max_charging_current_a",
+    "phases_supported",
     "safety_range_km",
     "assigned_charger_id",
     "manual_soc_timestamp",
@@ -164,6 +167,14 @@ EV_ACCESSORS = [
     "secondary_schedule_departure_time",
     "secondary_schedule_departure_soc",
     "current_soc",
+    "latest_soc",
+    "latest_soc_timestamp",
+    "ev_charging_sessions_supported",
+    "gateway_id",
+    "emp_type",
+    "data_source",
+    "model_year",
+    "firmware",
 ]
 
 
@@ -182,6 +193,8 @@ EV_SETTERS = [
     ("set_target_soc", (0.9,)),
     ("set_primary_departure_time", ("07:30",)),
     ("assign_charger", ("charger-1",)),
+    ("get_charging_sessions_for_month", ("2026-12-01T00:00:00Z",)),
+    ("get_monthly_summaries", ()),
 ]
 
 

@@ -12,6 +12,8 @@ from yarl import URL as _URL
 from onekommafive.errors import RequestError
 from onekommafive.ev_charger import EVCharger
 from onekommafive.models import (
+    ActiveChargingSession,
+    ChargingMode,
     ComparisonPrice,
     Customer,
     DeviceGateway,
@@ -47,6 +49,7 @@ from onekommafive.system import System
 from tests.fixtures import (
     FAKE_SYSTEM_ID,
     FAKE_USER_ID,
+    make_active_charging_session_data,
     make_active_features_data,
     make_active_features_data_direct,
     make_client,
@@ -389,6 +392,49 @@ class TestGetEvChargers:
             )
             with pytest.raises(RequestError, match="Failed to get EV chargers"):
                 await _make_system().get_ev_chargers()
+
+
+# ---------------------------------------------------------------------------
+# Active EV charging sessions (site-scoped)
+# ---------------------------------------------------------------------------
+
+
+class TestGetActiveEvChargingSessions:
+    """Tests for System.get_active_ev_charging_sessions."""
+
+    _URL = f"{_SITE_BASE_V1}/ev-charging-sessions/active"
+
+    async def test_returns_parsed_active_sessions(self) -> None:
+        with aioresponses() as m:
+            m.get(_u(self._URL), payload=make_active_charging_session_data(), status=200)
+            sessions = await _make_system().get_active_ev_charging_sessions()
+            assert len(sessions) == 1
+            session = sessions[0]
+            assert isinstance(session, ActiveChargingSession)
+            assert session.current_soc == pytest.approx(70.0)
+            assert session.current_soc_source == "MEASURED"
+            assert session.power_w == pytest.approx(11000.0)
+            assert session.charging_mode is ChargingMode.QUICK_CHARGE
+            assert session.plug_state == "PLUGGED_IN"
+            assert session.estimated_target_soc == pytest.approx(100.0)
+
+    async def test_returns_empty_list_when_no_sessions(self) -> None:
+        with aioresponses() as m:
+            m.get(_u(self._URL), payload={"sessions": []}, status=200)
+            assert await _make_system().get_active_ev_charging_sessions() == []
+
+    async def test_handles_missing_sessions_key(self) -> None:
+        with aioresponses() as m:
+            m.get(_u(self._URL), payload={}, status=200)
+            assert await _make_system().get_active_ev_charging_sessions() == []
+
+    async def test_raises_on_server_error(self) -> None:
+        with aioresponses() as m:
+            m.get(_u(self._URL), payload={"error": "boom"}, status=500)
+            with pytest.raises(
+                RequestError, match="Failed to get active EV charging sessions"
+            ):
+                await _make_system().get_active_ev_charging_sessions()
 
 
 # ---------------------------------------------------------------------------

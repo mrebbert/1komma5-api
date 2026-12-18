@@ -43,13 +43,16 @@ if TYPE_CHECKING:
     import aiohttp
 
     from .models import (
+        ActiveChargingSession,
         ChargingMode,
+        ChargingSessionsForMonth,
         ComparisonPrice,
         Customer,
         DeviceGateway,
         EmsSettings,
         EnergyData,
         EnergyTrader,
+        EvChargingHistory,
         HeartbeatAiSummary,
         HeartbeatPrices,
         HeartbeatSavings,
@@ -322,6 +325,9 @@ class System:
         async_chargers = self._runner.run(self._async.get_ev_chargers())
         return [EVCharger._wrap(self._runner, c) for c in async_chargers]
 
+    def get_active_ev_charging_sessions(self) -> list[ActiveChargingSession]:
+        return self._runner.run(self._async.get_active_ev_charging_sessions())
+
     def get_energy_today(self, resolution: str = "1h") -> EnergyData:
         return self._runner.run(self._async.get_energy_today(resolution))
 
@@ -511,6 +517,36 @@ class EVCharger:
     def current_soc(self) -> float | None:
         return self._async.current_soc()
 
+    def latest_soc(self) -> float | None:
+        return self._async.latest_soc()
+
+    def latest_soc_timestamp(self) -> str | None:
+        return self._async.latest_soc_timestamp()
+
+    def ev_charging_sessions_supported(self) -> bool:
+        return self._async.ev_charging_sessions_supported()
+
+    def gateway_id(self) -> str | None:
+        return self._async.gateway_id()
+
+    def emp_type(self) -> str | None:
+        return self._async.emp_type()
+
+    def data_source(self) -> str | None:
+        return self._async.data_source()
+
+    def max_charging_current_a(self) -> float | None:
+        return self._async.max_charging_current_a()
+
+    def phases_supported(self) -> list[int]:
+        return self._async.phases_supported()
+
+    def model_year(self) -> int | None:
+        return self._async.model_year()
+
+    def firmware(self) -> str | None:
+        return self._async.firmware()
+
     def __repr__(self) -> str:
         return repr(self._async)
 
@@ -532,6 +568,19 @@ class EVCharger:
 
     def assign_charger(self, charger_id: str) -> None:
         self._runner.run(self._async.assign_charger(charger_id))
+
+    # ------------------------------------------------------------------
+    # Historical charging sessions (dispatched to the loop)
+    # ------------------------------------------------------------------
+
+    def get_charging_sessions_for_month(
+        self,
+        month: datetime.date | datetime.datetime | str,
+    ) -> ChargingSessionsForMonth:
+        return self._runner.run(self._async.get_charging_sessions_for_month(month))
+
+    def get_monthly_summaries(self) -> EvChargingHistory:
+        return self._runner.run(self._async.get_monthly_summaries())
 
 
 __all__ = ["Client", "EVCharger", "System", "Systems"]

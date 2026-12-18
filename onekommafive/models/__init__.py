@@ -16,7 +16,15 @@ from .analytics import (
 from .customer import Customer
 from .ems import EmsManualDevice, EmsSettings
 from .energy import EnergyData, EnergySlot, HeartbeatSavings
-from .ev import ChargingMode, Wallbox
+from .ev import (
+    ActiveChargingSession,
+    ChargingMode,
+    ChargingSessionsForMonth,
+    CompletedChargingSession,
+    EvChargingHistory,
+    MonthlyChargingSummary,
+    Wallbox,
+)
 from .live import LiveEvCharger, LiveHeatPump, LiveOverview
 from .meta import SupportedVersions, VersionInfo
 from .notifications import (
@@ -54,9 +62,12 @@ from .weather import WEATHER_SYMBOLS, WeatherData, WeatherDay, WeatherSlot
 
 __all__ = [
     "WEATHER_SYMBOLS",
+    "ActiveChargingSession",
     "Asset",
     "ChargingMode",
+    "ChargingSessionsForMonth",
     "ComparisonPrice",
+    "CompletedChargingSession",
     "ConnectedSystem",
     "Customer",
     "DayCostBreakdown",
@@ -67,6 +78,7 @@ __all__ = [
     "EnergySlot",
     "EnergyTrader",
     "Enwg14aModule",
+    "EvChargingHistory",
     "HeartbeatAiSummary",
     "HeartbeatPrices",
     "HeartbeatPriceWindow",
@@ -76,6 +88,7 @@ __all__ = [
     "LiveHeatPump",
     "LiveOverview",
     "MarketPrices",
+    "MonthlyChargingSummary",
     "MonthlyTradingSavings",
     "Notification",
     "NotificationChannelSettings",
