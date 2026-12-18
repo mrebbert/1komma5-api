@@ -40,6 +40,9 @@ Requests unless noted send `Authorization: Bearer $BEARER_TOKEN`. All personal i
   - [List EV chargers](#list-ev-chargers)
   - [Available charging modes](#available-charging-modes)
   - [Update EV settings](#update-ev-settings)
+  - [Active EV charging sessions](#active-ev-charging-sessions)
+  - [EV charging sessions for a month](#ev-charging-sessions-for-a-month)
+  - [EV monthly charging summaries](#ev-monthly-charging-summaries)
   - [List wallboxes (hardware)](#list-wallboxes-hardware)
 - [Energy management (EMS)](#energy-management-ems)
   - [Get EMS settings](#get-ems-settings)
@@ -1126,6 +1129,8 @@ curl -s -H "Authorization: Bearer $BEARER_TOKEN" \
 
 **Response** (array; single flat object per vehicle)
 
+GridX-backed vehicles (manual SoC via the app):
+
 ```json
 [
   {
@@ -1150,11 +1155,45 @@ curl -s -H "Authorization: Bearer $BEARER_TOKEN" \
 ]
 ```
 
+SMARTCAR-backed vehicles (live SoC via the vendor OEM API — observed shape):
+
+```json
+[
+  {
+    "id": "<uuid>",
+    "type": "EV",
+    "empType": "1K5",
+    "name": "<vehicle name>",
+    "connectionStatus": { "status": "CONNECTED" },
+    "manufacturer": "<make>",
+    "model": "<model>",
+    "firmware": "-",
+    "network": {},
+    "gatewayId": "SMARTCAR:<smartcar_uuid>",
+    "capacity": { "value": 80, "unit": "kWh" },
+    "chargingMode": "QUICK_CHARGE",
+    "year": 2020,
+    "departureTime": "11:00",
+    "targetSoc": 0.8,
+    "dataSource": "AUTOMATED",
+    "minChargeCurrentA": 5,
+    "maxChargeCurrentA": 16,
+    "phasesSupported": [1, 3],
+    "chargerId": "<charger_uuid>",
+    "latestSoc": 0.7,
+    "latestSocTimestamp": "<iso-8601 timestamp>",
+    "evChargingSessionsSupported": true
+  }
+]
+```
+
 **Notes**
 
 - **`capacity.unit` varies per user** (`Wh` or `kWh` — the Python SDK normalises to Wh in `EVCharger.capacity_wh()`).
 - `manualSoc` is a decimal in `[0, 1]` (not a percentage), and is set manually because the wallbox has no SoC feedback channel.
 - `departureTime` is the (single) scheduled departure for smart charging; the vehicle is expected to reach `targetSoc` by that time. The v1-era distinction between `targetSoc` and `primaryScheduleDepartureSoc` was consolidated in v2 — the app UI now shows one SoC value for scheduled departure.
+- **SMARTCAR-only fields** (absent on GridX accounts): `latestSoc` (live SoC decimal `[0, 1]`), `latestSocTimestamp`, `evChargingSessionsSupported` (gates the three session endpoints below), `gatewayId` (composite `SMARTCAR:<uuid>`), flat `minChargeCurrentA` / `maxChargeCurrentA` integers (instead of nested `minChargingCurrent`), `phasesSupported`, `year`, `firmware`. The SDK reads them via `EVCharger.latest_soc()` / `.gateway_id()` / `.ev_charging_sessions_supported()` etc.; see the Python docs for the full list.
+- `empType: "1K5"` vs `"GRIDX"` names the site-level energy-management platform; the gateway kind lives in `gatewayId` separately.
 
 ---
 
@@ -1247,6 +1286,171 @@ curl -s -X PATCH \
   -d '{"chargerId": "<wallbox-uuid>"}' \
   "https://heartbeat.1komma5grad.com/api/v2/sites/$ONEKOMMAFIVE_SYSTEM/assets/evs/$EV_ID" | jq .
 ```
+
+---
+
+### Active EV charging sessions
+
+`GET /api/v1/sites/$ONEKOMMAFIVE_SYSTEM/ev-charging-sessions/active` — site-scoped list of charging sessions currently in progress. Returns `{"sessions": []}` on accounts without an automated vehicle gateway (confirmed empty when `evChargingSessionsSupported: false` on the vehicle profile).
+
+**Example**
+
+```bash
+curl -s -H "Authorization: Bearer $BEARER_TOKEN" \
+  "https://heartbeat.1komma5grad.com/api/v1/sites/$ONEKOMMAFIVE_SYSTEM/ev-charging-sessions/active" | jq .
+```
+
+**Response** (populated SMARTCAR account)
+
+```json
+{
+  "sessions": [
+    {
+      "sessionId": "<charger_uuid>:unknown",
+      "updatedAt": "<iso-8601 timestamp>",
+      "ev": { "id": "<ev_uuid>", "displayName": "<vehicle name>" },
+      "evCharger": { "id": "<charger_uuid>", "displayName": "<wallbox name>" },
+      "chargingMode": "QUICK_CHARGE",
+      "phase": {
+        "plugState": "PLUGGED_IN",
+        "chargingState": "CHARGING",
+        "powerSource": "GRID"
+      },
+      "soc": { "currentPercent": 70, "currentPercentSource": "MEASURED" },
+      "metrics": {
+        "power": { "value": 11.0, "unit": "kW" },
+        "energyDelivered": { "value": 0, "unit": "kWh" },
+        "durationMinutes": 0
+      },
+      "plan": null,
+      "estimatedReach": {
+        "targetSocPercent": 100,
+        "reachAt": "<iso-8601 timestamp>"
+      }
+    }
+  ]
+}
+```
+
+**Notes**
+
+- `soc.currentPercent` and `estimatedReach.targetSocPercent` are integer percentages `[0, 100]` here, unlike the `[0, 1]` decimal form on the vehicle profile; the SDK normalises both to float percent.
+- `plan` is `null` for `QUICK_CHARGE`. Populated shape for `SMART_CHARGE` / `SOLAR_CHARGE` is not yet captured.
+- `metrics.power.unit` is `"kW"` in the live case; the SDK normalises to Watts.
+
+---
+
+### EV charging sessions for a month
+
+`GET /api/v1/sites/$ONEKOMMAFIVE_SYSTEM/assets/evs/$EV_ID/charging-sessions?month=<iso>` — all completed charging sessions for a specific vehicle in one calendar month, plus per-month totals.
+
+`month` must be a **full ISO-8601 datetime** (e.g. `2026-12-01T00:00:00Z` or `2026-12-01T00:00:00.000Z`); a plain `YYYY-MM-DD` returns HTTP 400.
+
+**Example**
+
+```bash
+curl -s -H "Authorization: Bearer $BEARER_TOKEN" \
+  "https://heartbeat.1komma5grad.com/api/v1/sites/$ONEKOMMAFIVE_SYSTEM/assets/evs/$EV_ID/charging-sessions?month=2026-12-01T00:00:00Z" | jq .
+```
+
+**Response** (truncated to one session; synthetic values for illustration)
+
+```json
+{
+  "ev": { "id": "<ev_uuid>", "displayName": "<vehicle name>" },
+  "month": "<echo of month query>",
+  "summary": {
+    "energyDelivered": { "value": 60.0, "unit": "kWh" },
+    "totalCost": { "amount": "15.00", "currency": "EUR" }
+  },
+  "sessions": [
+    {
+      "sessionId": "<session_id>",
+      "status": "COMPLETED",
+      "startedAt": "<iso-8601 timestamp>",
+      "endedAt": "<iso-8601 timestamp>",
+      "summary": {
+        "energyDelivered": { "value": 15.0, "unit": "kWh" },
+        "totalCost": { "amount": "2.50", "currency": "EUR" }
+      },
+      "evCharger": { "id": "<charger_uuid>", "displayName": "<wallbox name>" },
+      "energy": {
+        "fromPv": { "value": 4.5, "unit": "kWh" },
+        "fromGrid": { "value": 9.0, "unit": "kWh" },
+        "fromBattery": { "value": 1.5, "unit": "kWh" }
+      },
+      "cost": {
+        "averageGridPrice": {
+          "price": { "amount": "0.26", "currency": "EUR" },
+          "unit": "kWh"
+        },
+        "averagePrice": {
+          "price": { "amount": "0.16", "currency": "EUR" },
+          "unit": "kWh"
+        }
+      },
+      "soc": {
+        "startPercent": 60,
+        "startPercentSource": "MEASURED",
+        "endPercent": 75,
+        "endPercentSource": "MEASURED",
+        "deltaPercent": 15,
+        "deltaPercentSource": "CALCULATED"
+      },
+      "assignedEvOnboardingType": "AUTOMATED",
+      "ratedCapacity": { "value": 80, "unit": "kWh" },
+      "dataQualityIssues": ["pv_direct_out_of_range"]
+    }
+  ]
+}
+```
+
+**Notes**
+
+- `summary.totalCost.amount` is a **string** (not a float) to preserve exact decimal precision; the SDK parses it to float EUR.
+- `cost.averageGridPrice` reflects what the energy would have cost at the live grid tariff; `cost.averagePrice` reflects what was actually paid after PV / battery contribution.
+- `soc.*Percent` fields are integer `[0, 100]` here.
+- `dataQualityIssues` is a free-form backend diagnostic list (e.g. `"pv_direct_out_of_range"`, `"ev_telemetry:missing ev - <uuid> single resolution telemetry"`); surfaced verbatim by the SDK.
+
+---
+
+### EV monthly charging summaries
+
+`GET /api/v1/sites/$ONEKOMMAFIVE_SYSTEM/assets/evs/$EV_ID/charging-sessions/monthly-summaries` — energy and cost totals per month, grouped by year, across all history available for the vehicle.
+
+**Example**
+
+```bash
+curl -s -H "Authorization: Bearer $BEARER_TOKEN" \
+  "https://heartbeat.1komma5grad.com/api/v1/sites/$ONEKOMMAFIVE_SYSTEM/assets/evs/$EV_ID/charging-sessions/monthly-summaries" | jq .
+```
+
+**Response** (truncated to one year; synthetic values for illustration)
+
+```json
+{
+  "ev": { "id": "<ev_uuid>", "displayName": "<vehicle name>" },
+  "years": [
+    {
+      "year": "<iso-8601 timestamp>",
+      "months": [
+        {
+          "month": "<iso-8601 timestamp>",
+          "summary": {
+            "energyDelivered": { "value": 60.0, "unit": "kWh" },
+            "totalCost": { "amount": "15.00", "currency": "EUR" }
+          }
+        }
+      ]
+    }
+  ]
+}
+```
+
+**Notes**
+
+- Months without charging activity still ship with zeroed values (lückenlose Reihe), not omitted.
+- The Python SDK **flattens** the `years[].months[]` structure into a single list sorted as returned by the API (newest first within a year).
 
 ---
 
@@ -2068,19 +2272,6 @@ Consolidated reference of every non-obvious behaviour documented above:
 Endpoints the mobile app or the daily observatory diff has shown, that
 the SDK deliberately does **not** expose. Listed here so users who find
 them in a HAR capture know why.
-
-### `GET /api/v1/sites/{id}/ev-charging-sessions/active`
-
-Returns `{"sessions": []}` on accounts whose EV asset carries
-`connectionStatus.status = "UNKNOWN"` and `dataSource = "USER_INPUT"` —
-the two markers of a non-vendor-integrated vehicle (no VW WeConnect,
-Tesla API, or similar OEM link). On those accounts the response is
-empty regardless of whether the wallbox is actively charging; verified
-2026-10-14 with 1.9 kW on `liveHeroView.evChargersAggregated.power`
-while this endpoint returned the empty list the whole time. Live EV
-power is on `live-overview`; a mapping of this endpoint will land once
-a vendor-integrated account can produce a populated response. See
-[FAQ](https://mrebbert.github.io/1komma5-api/faq/#ev-charging-sessionsactive-returns-sessions--even-while-my-ev-is-charging).
 
 ### `GET /api/v1/sites/{id}/whats-new/updates/improvements`
 
