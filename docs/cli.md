@@ -22,9 +22,13 @@ export ONEKOMMAFIVE_USERNAME="user@example.com"
 export ONEKOMMAFIVE_SYSTEM="00000000-0000-0000-0000-000000000000"
 ```
 
-`ONEKOMMAFIVE_PASSWORD` stays accepted for backward compatibility, but
-the CLI only reaches the API through the cached refresh token the
-one-off step above puts in place.
+`ONEKOMMAFIVE_REFRESH_TOKEN` is the headless override: set it when
+the SDK cache is missing or you want a specific refresh token (CI,
+ephemeral containers). It always wins over the cache file.
+`ONEKOMMAFIVE_PASSWORD` stays accepted for backward compatibility
+and is only used when no refresh token is available anywhere. The
+CLI picks the auth source in this order: `ONEKOMMAFIVE_REFRESH_TOKEN`
+→ `cli_token.json` → `ONEKOMMAFIVE_PASSWORD`.
 
 The system UUID is the one that identifies your site at
 `heartbeat.1komma5grad.com`. If you own several systems, run

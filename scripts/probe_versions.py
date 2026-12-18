@@ -6,14 +6,25 @@ Requests go to the BFF gateway (heartbeat-bff.1komma5grad.com), the route the
 web app and the SDK use.
 
 Usage:
-    # First run: log in once; token + system ID are cached for re-use.
-    ONEKOMMAFIVE_USERNAME=... ONEKOMMAFIVE_PASSWORD=... python scripts/probe_versions.py
+    # First run after onekommafive-login seeded the SDK cache:
+    ONEKOMMAFIVE_USERNAME=... python scripts/probe_versions.py
+
+    # Explicit refresh token (bypasses the SDK cache, writes the probe cache):
+    ONEKOMMAFIVE_USERNAME=... ONEKOMMAFIVE_REFRESH_TOKEN=... python scripts/probe_versions.py
 
     # Subsequent runs within the JWT lifetime (~1h): no credentials needed.
     python scripts/probe_versions.py
 
-    # CI / explicit override (skips cache):
+    # CI / explicit override (skips both caches):
     BEARER_TOKEN=... ONEKOMMAFIVE_SYSTEM=... python scripts/probe_versions.py
+
+    # Legacy password flow — only for accounts that still have one:
+    ONEKOMMAFIVE_USERNAME=... ONEKOMMAFIVE_PASSWORD=... python scripts/probe_versions.py
+
+The vendor's Auth0 tenant guards the login page with a Cloudflare
+Turnstile captcha, so the password flow fails on most accounts since
+2026-12. See the README section "Captcha on the login page" for the
+one-off `onekommafive-login` step.
 
 Cache file: ~/.cache/onekommafive/probe_token.json (chmod 600).
 """
@@ -182,12 +193,14 @@ def get_credentials() -> tuple[str, str]:
     if cached := _load_cached_token():
         return cached
 
-    # 3) Fresh login via username + password; cache the result.
+    # 3) Fresh login — prefer a refresh token (captcha-safe); fall back
+    #    to the legacy password flow for accounts that still support it.
     username = os.environ.get("ONEKOMMAFIVE_USERNAME")
-    password = os.environ.get("ONEKOMMAFIVE_PASSWORD")
-    if not username or not password:
+    if not username:
         print(
-            "Error: set BEARER_TOKEN or (ONEKOMMAFIVE_USERNAME + ONEKOMMAFIVE_PASSWORD)",
+            "Error: set BEARER_TOKEN or ONEKOMMAFIVE_USERNAME "
+            "(with ONEKOMMAFIVE_REFRESH_TOKEN, a seeded SDK cache, or "
+            "ONEKOMMAFIVE_PASSWORD for legacy accounts)",
             file=sys.stderr,
         )
         sys.exit(1)
@@ -195,7 +208,41 @@ def get_credentials() -> tuple[str, str]:
     sys.path.insert(0, str(Path(__file__).parent.parent))
     from onekommafive.sync import Client, Systems  # noqa: PLC0415
 
-    with Client(username, password) as client:
+    sdk_cache = Path.home() / ".cache" / "onekommafive" / "cli_token.json"
+    env_refresh = os.environ.get("ONEKOMMAFIVE_REFRESH_TOKEN")
+    password = os.environ.get("ONEKOMMAFIVE_PASSWORD")
+
+    client: Client
+    if env_refresh:
+        client = Client.from_refresh_token(username, env_refresh, token_cache=sdk_cache)
+    elif sdk_cache.exists():
+        try:
+            cached = json.loads(sdk_cache.read_text()).get("refresh_token")
+        except (OSError, json.JSONDecodeError):
+            cached = None
+        if isinstance(cached, str) and cached:
+            client = Client.from_refresh_token(username, cached, token_cache=sdk_cache)
+        elif password:
+            client = Client(username, password, token_cache=sdk_cache)
+        else:
+            print(
+                "Error: SDK cache exists but carries no refresh token; "
+                "run `onekommafive-login` to reseed it",
+                file=sys.stderr,
+            )
+            sys.exit(1)
+    elif password:
+        client = Client(username, password, token_cache=sdk_cache)
+    else:
+        print(
+            "Error: no refresh token or password available. Run "
+            "`onekommafive-login` once, or set ONEKOMMAFIVE_REFRESH_TOKEN. "
+            "See the README section 'Captcha on the login page'.",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+
+    with client:
         token = client.get_token()
         system = os.environ.get("ONEKOMMAFIVE_SYSTEM")
         if not system:
