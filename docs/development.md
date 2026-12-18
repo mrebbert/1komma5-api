@@ -102,7 +102,8 @@ The repeating recipe:
    fixtures via `tests/fixtures.py`.
 5. Update [API.md](api.md) with URL, request parameters, response JSON
    and known quirks; mirror the entry into the Postman collection in
-   `postman/`.
+   `postman/` (install, access-token flow and auto-populated path
+   variables: see [Postman collection](postman.md)).
 6. Add a CLI command if the endpoint is user-visible (`onekommafive/cli.py`).
 
 ## Code style

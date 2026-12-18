@@ -21,7 +21,7 @@ Full documentation lives at **<https://mrebbert.github.io/1komma5-api/>**. The R
 - **[FAQ](https://mrebbert.github.io/1komma5-api/faq/)** — legacy sign-in, token cache, HTTP-400 date quirks, HTTP-403 on `price-guarantee`, and other recurring questions.
 - **[Development](https://mrebbert.github.io/1komma5-api/development/)** — setup, tests, lint, type-check, probe-versions, release flow.
 - **[Changelog](CHANGELOG.md)** — per-version additions, changes and fixes.
-- **[Postman collection](postman/)** — importable alongside the API reference; see [`postman/README.md`](postman/README.md) for install, token setup, and the auto-populated path variables.
+- **[Postman collection](https://mrebbert.github.io/1komma5-api/postman/)** — importable alongside the API reference; see [`postman/README.md`](postman/README.md) for install, token setup, and the auto-populated path variables.
 
 ## Installation
 
