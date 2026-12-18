@@ -110,24 +110,30 @@ class EVCharger:
     def data_source(self) -> str | None:
         """Return the SoC data-source flag, or ``None``.
 
-        Observed values: ``"AUTOMATED"`` (gateway reads live SoC),
-        ``"USER_INPUT"`` (user types current SoC into the app).
+        **Observed values:** ``"AUTOMATED"`` (gateway reads live SoC),
+        ``"USER_INPUT"`` (user types current SoC into the app). The set
+        is open; the SDK returns whichever string the backend sends.
         """
         return self._data.get("dataSource")
 
     def gateway_id(self) -> str | None:
         """Return the raw vehicle gateway identifier, or ``None``.
 
-        The backend returns a composite string, e.g. ``"SMARTCAR:<uuid>"``
-        or ``"GRIDX:<uuid>"``; the prefix before ``":"`` names the gateway
-        kind, the suffix is its id.
+        The backend returns a composite string: the prefix before ``":"``
+        names the gateway kind, the suffix is its id.
+
+        **Observed prefixes:** ``"SMARTCAR"``, ``"GRIDX"``. Other gateway
+        kinds (e.g. Enphase) may use their own prefix; the SDK returns the
+        full composite string unchanged so callers can match the prefix
+        themselves.
         """
         return self._data.get("gatewayId")
 
     def emp_type(self) -> str | None:
         """Return the site-level EMP (energy management platform) type.
 
-        Observed values: ``"GRIDX"``, ``"1K5"``. Orthogonal to :meth:`gateway_id`,
+        **Observed values:** ``"GRIDX"``, ``"1K5"``. The set is open;
+        the SDK returns the raw string. Orthogonal to :meth:`gateway_id`,
         which identifies the vehicle gateway on the same site.
         """
         return self._data.get("empType")

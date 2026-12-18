@@ -151,6 +151,12 @@ class ActiveChargingSession:
     :meth:`~onekommafive.EVCharger.ev_charging_sessions_supported` flag is
     true (SMARTCAR-backed accounts as of 2026-12; GridX-backed vehicles do
     not surface live sessions).
+
+    **String field conventions.** Fields typed as ``str | None`` are open
+    enumerations: they ship whichever value the backend sends, with the
+    observed set documented per attribute. Match defensively: the backend
+    can introduce new values without a SDK release, and the SDK returns
+    the raw string in that case.
     """
 
     session_id: str
@@ -175,19 +181,34 @@ class ActiveChargingSession:
     """Active charging strategy at the time of the measurement."""
 
     plug_state: str | None
-    """Plug state reported by the wallbox (seen: ``"PLUGGED_IN"``)."""
+    """Plug state reported by the wallbox.
+
+    **Observed value:** ``"PLUGGED_IN"``. The backend may return other
+    states (plausibly ``"UNPLUGGED"``, ``"DISCONNECTED"``,
+    ``"PLUG_ERROR"``); the SDK passes the raw string through."""
 
     charging_state: str | None
-    """Charging state reported by the wallbox (seen: ``"CHARGING"``)."""
+    """Charging state reported by the wallbox.
+
+    **Observed value:** ``"CHARGING"``. The backend may return other
+    states (plausibly ``"IDLE"``, ``"PAUSED"``, ``"COMPLETE"``,
+    ``"WAITING"``, ``"ERROR"``); the SDK passes the raw string through."""
 
     power_source: str | None
-    """Dominant energy source for the current draw (seen: ``"GRID"``)."""
+    """Dominant energy source for the current draw.
+
+    **Observed value:** ``"GRID"``. The backend may return other sources
+    (plausibly ``"PV"``, ``"BATTERY"``, ``"MIXED"``); the SDK passes the
+    raw string through."""
 
     current_soc: float | None
     """Vehicle-reported state of charge as a percentage (0–100), or ``None``."""
 
     current_soc_source: str | None
-    """Provenance of :attr:`current_soc`: ``"MEASURED"`` or ``"CALCULATED"``."""
+    """Provenance of :attr:`current_soc`.
+
+    **Observed values:** ``"MEASURED"``, ``"CALCULATED"``. Open set; the
+    SDK passes the raw string through."""
 
     power_w: float | None
     """Instantaneous charging power in Watts (normalised from ``metrics.power``)."""
@@ -199,8 +220,12 @@ class ActiveChargingSession:
     """Elapsed charging time in minutes."""
 
     plan: dict[str, Any] | None
-    """Raw ``plan`` block. ``None`` for QUICK_CHARGE; populated structure
-    for SMART_CHARGE/SOLAR_CHARGE not verified yet."""
+    """Raw ``plan`` block.
+
+    **Observed:** ``None`` for ``QUICK_CHARGE``. Populated shape for
+    ``SMART_CHARGE`` / ``SOLAR_CHARGE`` is not yet captured, so the SDK
+    passes whatever the backend sends through as a bare dict without
+    structural assumptions."""
 
     estimated_target_soc: float | None
     """SoC (0–100) the backend projects the session will reach by
@@ -250,14 +275,23 @@ class CompletedChargingSession:
     """A past (completed, aborted, …) charging session.
 
     Element of :attr:`ChargingSessionsForMonth.sessions`.
+
+    **String field conventions.** Same as
+    :class:`ActiveChargingSession`: ``str | None`` fields ship whichever
+    value the backend sends, with the observed set documented per
+    attribute. Match defensively; new values pass through unchanged.
     """
 
     session_id: str
     """Backend session identifier."""
 
     status: str | None
-    """Lifecycle status, e.g. ``"COMPLETED"``. Other values possible but
-    not yet observed."""
+    """Lifecycle status.
+
+    **Observed value:** ``"COMPLETED"``. The backend may return other
+    states for sessions that did not finish cleanly (plausibly
+    ``"IN_PROGRESS"``, ``"ABORTED"``, ``"INTERRUPTED"``); the SDK passes
+    the raw string through."""
 
     started_at: str | None
     """ISO-8601 session start timestamp."""
@@ -278,7 +312,10 @@ class CompletedChargingSession:
     """Total cost in EUR (parsed from ``summary.totalCost.amount`` string)."""
 
     cost_currency: str | None
-    """ISO currency code (seen: ``"EUR"``)."""
+    """ISO currency code.
+
+    **Observed value:** ``"EUR"``. Other currencies are plausible on
+    non-DE accounts; the SDK returns the raw string."""
 
     energy_from_pv_wh: float | None
     """Portion of :attr:`energy_delivered_wh` sourced from PV, in Wh."""
@@ -302,29 +339,43 @@ class CompletedChargingSession:
     """SoC (0–100) at :attr:`started_at`, or ``None``."""
 
     start_soc_source: str | None
-    """Provenance of :attr:`start_soc`: ``"MEASURED"`` or ``"CALCULATED"``."""
+    """Provenance of :attr:`start_soc`.
+
+    **Observed values:** ``"MEASURED"``, ``"CALCULATED"``. Open set."""
 
     end_soc: float | None
     """SoC (0–100) at :attr:`ended_at`, or ``None``."""
 
     end_soc_source: str | None
-    """Provenance of :attr:`end_soc`."""
+    """Provenance of :attr:`end_soc`. Same open set as
+    :attr:`start_soc_source`."""
 
     delta_soc: float | None
     """SoC gain over the session (0–100 scale)."""
 
     delta_soc_source: str | None
-    """Provenance of :attr:`delta_soc` (typically ``"CALCULATED"``)."""
+    """Provenance of :attr:`delta_soc`.
+
+    **Observed value:** ``"CALCULATED"`` (the backend derives it from
+    start/end SoC). Open set; the SDK returns the raw string."""
 
     assigned_ev_onboarding_type: str | None
-    """How the vehicle was onboarded (seen: ``"AUTOMATED"``)."""
+    """How the vehicle was onboarded.
+
+    **Observed value:** ``"AUTOMATED"``. Plausibly ``"MANUAL"`` for
+    user-driven setups; the SDK passes the raw string through."""
 
     rated_capacity_wh: float | None
     """Battery capacity used by the backend for %→kWh conversions, in Wh."""
 
     data_quality_issues: list[str]
-    """Free-form backend diagnostics (e.g. ``"pv_direct_out_of_range"``).
-    Passed through verbatim; the SDK does not parse or categorise them."""
+    """Free-form backend diagnostics.
+
+    **Observed items:** ``"pv_direct_out_of_range"``,
+    ``"ev_telemetry:missing ev - <uuid> single resolution telemetry"``,
+    ``"charger_telemetry:missing ev_charger - <uuid> single resolution telemetry"``.
+    The set is open-ended; entries are passed through verbatim and the
+    SDK does not parse or categorise them."""
 
     raw: dict[str, Any] = field(repr=False)
 
