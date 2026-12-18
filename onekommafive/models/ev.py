@@ -308,14 +308,17 @@ class CompletedChargingSession:
     energy_delivered_wh: float | None
     """Total energy delivered by this session in Wh (normalised from kWh)."""
 
-    total_cost_eur: float | None
-    """Total cost in EUR (parsed from ``summary.totalCost.amount`` string)."""
+    total_cost: float | None
+    """Total cost of the session, parsed from ``summary.totalCost.amount``.
+    Value is in the currency reported by :attr:`cost_currency`."""
 
     cost_currency: str | None
-    """ISO currency code.
+    """ISO currency code for :attr:`total_cost`, :attr:`average_grid_price_per_kwh`
+    and :attr:`average_price_per_kwh`.
 
-    **Observed value:** ``"EUR"``. Other currencies are plausible on
-    non-DE accounts; the SDK returns the raw string."""
+    **Observed value:** ``"EUR"`` on DE accounts. 1KOMMA5° operates
+    across several countries (plausibly ``"CHF"``, ``"SEK"``, ``"GBP"``,
+    ``"AUD"``, …); the SDK returns the raw string without conversion."""
 
     energy_from_pv_wh: float | None
     """Portion of :attr:`energy_delivered_wh` sourced from PV, in Wh."""
@@ -326,14 +329,15 @@ class CompletedChargingSession:
     energy_from_battery_wh: float | None
     """Portion sourced from the home battery, in Wh."""
 
-    average_grid_price_eur_per_kwh: float | None
-    """Volume-weighted grid tariff during the session, in EUR/kWh.
-    Represents what the energy would have cost at pure grid supply."""
+    average_grid_price_per_kwh: float | None
+    """Volume-weighted grid tariff during the session, per kWh.
+    Represents what the energy would have cost at pure grid supply.
+    Currency: :attr:`cost_currency`."""
 
-    average_price_eur_per_kwh: float | None
-    """Volume-weighted effective price actually paid, in EUR/kWh.
+    average_price_per_kwh: float | None
+    """Volume-weighted effective price actually paid, per kWh.
     Reflects PV / battery contribution and is typically lower than
-    :attr:`average_grid_price_eur_per_kwh`."""
+    :attr:`average_grid_price_per_kwh`. Currency: :attr:`cost_currency`."""
 
     start_soc: float | None
     """SoC (0–100) at :attr:`started_at`, or ``None``."""
@@ -386,7 +390,7 @@ class CompletedChargingSession:
         energy = data.get("energy") or {}
         cost = data.get("cost") or {}
         soc = data.get("soc") or {}
-        total_cost_eur, cost_currency = _money(summary.get("totalCost"))
+        total_cost, cost_currency = _money(summary.get("totalCost"))
         return cls(
             session_id=str(data.get("sessionId")),
             status=data.get("status"),
@@ -395,13 +399,13 @@ class CompletedChargingSession:
             charger_id=charger.get("id"),
             charger_display_name=charger.get("displayName"),
             energy_delivered_wh=_energy_wh(summary.get("energyDelivered")),
-            total_cost_eur=total_cost_eur,
+            total_cost=total_cost,
             cost_currency=cost_currency,
             energy_from_pv_wh=_energy_wh(energy.get("fromPv")),
             energy_from_grid_wh=_energy_wh(energy.get("fromGrid")),
             energy_from_battery_wh=_energy_wh(energy.get("fromBattery")),
-            average_grid_price_eur_per_kwh=_rate_per_kwh(cost.get("averageGridPrice")),
-            average_price_eur_per_kwh=_rate_per_kwh(cost.get("averagePrice")),
+            average_grid_price_per_kwh=_rate_per_kwh(cost.get("averageGridPrice")),
+            average_price_per_kwh=_rate_per_kwh(cost.get("averagePrice")),
             start_soc=_soc_from_percent(soc.get("startPercent")),
             start_soc_source=soc.get("startPercentSource"),
             end_soc=_soc_from_percent(soc.get("endPercent")),
@@ -435,11 +439,12 @@ class ChargingSessionsForMonth:
     total_energy_delivered_wh: float | None
     """Monthly energy total across :attr:`sessions`, in Wh."""
 
-    total_cost_eur: float | None
-    """Monthly cost total, in EUR."""
+    total_cost: float | None
+    """Monthly cost total in the currency reported by :attr:`cost_currency`."""
 
     cost_currency: str | None
-    """ISO currency code of :attr:`total_cost_eur`."""
+    """ISO currency code of :attr:`total_cost`. Backend-supplied; the SDK
+    does not convert values between currencies."""
 
     sessions: list[CompletedChargingSession]
     """Individual completed sessions in the month, ordered as returned by the API."""
@@ -450,7 +455,7 @@ class ChargingSessionsForMonth:
     def from_dict(cls, data: dict[str, Any]) -> "ChargingSessionsForMonth":
         ev = data.get("ev") or {}
         summary = data.get("summary") or {}
-        total_cost_eur, cost_currency = _money(summary.get("totalCost"))
+        total_cost, cost_currency = _money(summary.get("totalCost"))
         sessions = [
             CompletedChargingSession.from_dict(s) for s in (data.get("sessions") or [])
         ]
@@ -459,7 +464,7 @@ class ChargingSessionsForMonth:
             ev_display_name=ev.get("displayName"),
             month=data.get("month"),
             total_energy_delivered_wh=_energy_wh(summary.get("energyDelivered")),
-            total_cost_eur=total_cost_eur,
+            total_cost=total_cost,
             cost_currency=cost_currency,
             sessions=sessions,
             raw=data,
@@ -479,22 +484,23 @@ class MonthlyChargingSummary:
     energy_delivered_wh: float | None
     """Energy delivered during the month, in Wh."""
 
-    total_cost_eur: float | None
-    """Cost accrued during the month, in EUR."""
+    total_cost: float | None
+    """Cost accrued during the month in the currency reported by
+    :attr:`cost_currency`."""
 
     cost_currency: str | None
-    """ISO currency code."""
+    """ISO currency code of :attr:`total_cost`."""
 
     raw: dict[str, Any] = field(repr=False)
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "MonthlyChargingSummary":
         summary = data.get("summary") or {}
-        total_cost_eur, cost_currency = _money(summary.get("totalCost"))
+        total_cost, cost_currency = _money(summary.get("totalCost"))
         return cls(
             month=data.get("month"),
             energy_delivered_wh=_energy_wh(summary.get("energyDelivered")),
-            total_cost_eur=total_cost_eur,
+            total_cost=total_cost,
             cost_currency=cost_currency,
             raw=data,
         )

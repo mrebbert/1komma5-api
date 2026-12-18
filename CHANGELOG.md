@@ -8,6 +8,31 @@ Full per-commit history: <https://github.com/mrebbert/1komma5-api/commits/main>.
 
 ## [Unreleased]
 
+## [1.8.1] - 2026-12-18
+
+### Changed
+- EV charging-session models expose cost and price fields under
+  currency-neutral names, matching the SDK's actual contract (it
+  passes through the backend's currency unchanged, it does not
+  convert). The old `_eur`-suffixed names were misleading for
+  accounts outside DE/AT/IT/NL.
+
+| Old name | New name |
+| --- | --- |
+| `CompletedChargingSession.total_cost_eur` | `total_cost` |
+| `CompletedChargingSession.average_grid_price_eur_per_kwh` | `average_grid_price_per_kwh` |
+| `CompletedChargingSession.average_price_eur_per_kwh` | `average_price_per_kwh` |
+| `ChargingSessionsForMonth.total_cost_eur` | `total_cost` |
+| `MonthlyChargingSummary.total_cost_eur` | `total_cost` |
+
+`cost_currency` continues to carry the ISO currency code; consumers
+should read the currency from there rather than hard-coding EUR.
+
+### Yanked
+- **v1.8.0** on PyPI — superseded by v1.8.1 before any consumer had
+  pinned it. The misleading `_eur` field names were the only reason
+  to yank; the underlying wrappers are unchanged.
+
 ## [1.8.0] - 2026-12-18
 
 ### Added
@@ -497,7 +522,8 @@ package; CI, docs and tests only. Safe to upgrade.
 - Python 3.13+ required. For Python 3.11/3.12 compatibility, pin
   `onekommafive<1.0`.
 
-[Unreleased]: https://github.com/mrebbert/1komma5-api/compare/v1.8.0...HEAD
+[Unreleased]: https://github.com/mrebbert/1komma5-api/compare/v1.8.1...HEAD
+[1.8.1]: https://github.com/mrebbert/1komma5-api/compare/v1.8.0...v1.8.1
 [1.8.0]: https://github.com/mrebbert/1komma5-api/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/mrebbert/1komma5-api/compare/v1.6.2...v1.7.0
 [1.6.2]: https://github.com/mrebbert/1komma5-api/compare/v1.6.1...v1.6.2

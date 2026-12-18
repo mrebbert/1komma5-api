@@ -629,7 +629,7 @@ class TestChargingSessionsModelsEdgeCases:
         from onekommafive.models import CompletedChargingSession
 
         session = CompletedChargingSession.from_dict({"sessionId": "s-2"})
-        assert session.total_cost_eur is None
+        assert session.total_cost is None
         assert session.cost_currency is None
         assert session.energy_delivered_wh is None
         assert session.start_soc is None
