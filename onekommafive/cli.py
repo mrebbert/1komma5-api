@@ -15,6 +15,9 @@ Usage:
     python cli.py set-ev-mode <mode> [--ev <ev_id>]
     python cli.py set-ev-target-soc <soc> [--ev <ev_id>]
     python cli.py set-ev-departure <HH:MM> [--ev <ev_id>]
+    python cli.py ev-sessions
+    python cli.py ev-sessions-month <YYYY-MM> [--ev <ev_id>]
+    python cli.py ev-summaries [--ev <ev_id>]
     python cli.py optimizations [--from YYYY-MM-DD[THH:MM]] [--to YYYY-MM-DD[THH:MM]]
     python cli.py savings [--from YYYY-MM-DD] [--to YYYY-MM-DD]
     python cli.py impact
@@ -1063,6 +1066,142 @@ def cmd_set_ev_departure(args: argparse.Namespace) -> None:
         print(f"EV {ev.id()}: departure time set to {args.time}")
 
 
+def _parse_month_arg(raw: str) -> datetime.date:
+    """Parse a ``YYYY-MM`` CLI argument into the first-of-month date."""
+    try:
+        year_s, month_s = raw.split("-", 1)
+        year = int(year_s)
+        month = int(month_s)
+        return datetime.date(year, month, 1)
+    except (ValueError, TypeError):
+        sys.exit(
+            f"Error: invalid month {raw!r} — expected YYYY-MM, e.g. 2026-06"
+        )
+
+
+def _fmt_kwh(wh: float | None) -> str:
+    return f"{wh / 1000:.2f} kWh" if wh is not None else "—"
+
+
+def _fmt_kw(w: float | None) -> str:
+    return f"{w / 1000:.3f} kW" if w is not None else "—"
+
+
+def _fmt_eur(amount: float | None, currency: str | None = "EUR") -> str:
+    return f"{amount:.2f} {currency or 'EUR'}" if amount is not None else "—"
+
+
+def _fmt_soc(soc: float | None) -> str:
+    return f"{soc:.0f}%" if soc is not None else "—"
+
+
+def cmd_ev_sessions(args: argparse.Namespace) -> None:
+    system = _get_system()
+    sessions = system.get_active_ev_charging_sessions()
+    print(f"System: {system.id()}")
+    if not sessions:
+        print("No active charging sessions.")
+        print(
+            "(Empty on accounts without an automated vehicle gateway; "
+            "check EVCharger.ev_charging_sessions_supported().)"
+        )
+        return
+    print()
+    for s in sessions:
+        ev_label = f"{s.ev_display_name or '—'} ({s.ev_id or '—'})"
+        charger_label = (
+            f"{s.charger_display_name or '—'} ({s.charger_id or '—'})"
+        )
+        print(f"  Session {s.session_id}")
+        print(f"    EV:        {ev_label}")
+        print(f"    Charger:   {charger_label}")
+        print(f"    Mode:      {s.charging_mode.value}")
+        print(
+            f"    Phase:     plug={s.plug_state or '—'}  "
+            f"state={s.charging_state or '—'}  "
+            f"source={s.power_source or '—'}"
+        )
+        print(
+            f"    SoC:       {_fmt_soc(s.current_soc)}  "
+            f"(source {s.current_soc_source or '—'})"
+        )
+        print(
+            f"    Power:     {_fmt_kw(s.power_w)}  "
+            f"delivered {_fmt_kwh(s.energy_delivered_wh)}  "
+            f"duration {s.duration_minutes if s.duration_minutes is not None else '—'} min"
+        )
+        if s.estimated_reach_at:
+            print(
+                f"    Estimate:  {_fmt_soc(s.estimated_target_soc)} by "
+                f"{s.estimated_reach_at}"
+            )
+        print(f"    Updated:   {s.updated_at}")
+
+
+def cmd_ev_sessions_month(args: argparse.Namespace) -> None:
+    month = _parse_month_arg(args.month)
+    ev = _resolve_ev(args)
+    result = ev.get_charging_sessions_for_month(month)
+    print(f"EV: {ev.id()}  ({result.ev_display_name or '—'})")
+    print(f"Month: {result.month or '—'}")
+    print(
+        f"Total: {_fmt_kwh(result.total_energy_delivered_wh)}  "
+        f"cost {_fmt_eur(result.total_cost_eur, result.cost_currency)}"
+    )
+    if not result.sessions:
+        print()
+        print("No completed sessions in this month.")
+        return
+    print()
+    print(f"Sessions ({len(result.sessions)}):")
+    for s in result.sessions:
+        print(f"  {s.session_id}  ({s.status or '—'})")
+        print(f"    Started:   {s.started_at or '—'}")
+        print(f"    Ended:     {s.ended_at or '—'}")
+        print(
+            f"    Energy:    {_fmt_kwh(s.energy_delivered_wh)}  "
+            f"cost {_fmt_eur(s.total_cost_eur, s.cost_currency)}"
+        )
+        print(
+            f"    Sources:   pv {_fmt_kwh(s.energy_from_pv_wh)}  "
+            f"grid {_fmt_kwh(s.energy_from_grid_wh)}  "
+            f"battery {_fmt_kwh(s.energy_from_battery_wh)}"
+        )
+        print(
+            f"    Prices:    grid {s.average_grid_price_eur_per_kwh:.4f} EUR/kWh"
+            if s.average_grid_price_eur_per_kwh is not None
+            else "    Prices:    grid —"
+        )
+        if s.average_price_eur_per_kwh is not None:
+            print(
+                f"               effective {s.average_price_eur_per_kwh:.4f} EUR/kWh"
+            )
+        print(
+            f"    SoC:       {_fmt_soc(s.start_soc)} → {_fmt_soc(s.end_soc)}  "
+            f"(Δ {_fmt_soc(s.delta_soc)})"
+        )
+        if s.data_quality_issues:
+            print("    Data quality:")
+            for issue in s.data_quality_issues:
+                print(f"      - {issue}")
+
+
+def cmd_ev_summaries(args: argparse.Namespace) -> None:
+    ev = _resolve_ev(args)
+    history = ev.get_monthly_summaries()
+    print(f"EV: {ev.id()}  ({history.ev_display_name or '—'})")
+    if not history.monthly_summaries:
+        print("No monthly summaries available.")
+        return
+    print()
+    print(f"{'Month':<28}  {'Energy':>11}  {'Cost':>12}")
+    for m in history.monthly_summaries:
+        print(
+            f"  {m.month or '—':<26}  {_fmt_kwh(m.energy_delivered_wh):>11}  "
+            f"{_fmt_eur(m.total_cost_eur, m.cost_currency):>12}"
+        )
+
+
 def cmd_ems(args: argparse.Namespace) -> None:
     system = _get_system()
     settings = system.get_ems_settings()
@@ -1322,6 +1461,30 @@ def main() -> None:
     set_dep_p.add_argument("time", metavar="HH:MM", help="Departure time, e.g. 07:30")
     _add_ev_selector_args(set_dep_p)
     set_dep_p.set_defaults(func=cmd_set_ev_departure)
+
+    sub.add_parser(
+        "ev-sessions",
+        help="Currently-running EV charging sessions on this site",
+    ).set_defaults(func=cmd_ev_sessions)
+
+    ev_sessions_month_p = sub.add_parser(
+        "ev-sessions-month",
+        help="Completed EV charging sessions for one calendar month",
+    )
+    ev_sessions_month_p.add_argument(
+        "month",
+        metavar="YYYY-MM",
+        help="Calendar month to list, e.g. 2026-06",
+    )
+    _add_ev_selector_args(ev_sessions_month_p)
+    ev_sessions_month_p.set_defaults(func=cmd_ev_sessions_month)
+
+    ev_summaries_p = sub.add_parser(
+        "ev-summaries",
+        help="Per-month EV charging totals across all available history",
+    )
+    _add_ev_selector_args(ev_summaries_p)
+    ev_summaries_p.set_defaults(func=cmd_ev_summaries)
 
     sub.add_parser(
         "price-config",

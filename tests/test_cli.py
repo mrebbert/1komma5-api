@@ -565,6 +565,235 @@ class TestCmdSetEvDeparture:
 
 
 # ---------------------------------------------------------------------------
+# ev-sessions
+# ---------------------------------------------------------------------------
+
+
+class TestCmdEvSessions:
+    def _active_session_mock(self) -> MagicMock:
+        from onekommafive.models import ActiveChargingSession
+
+        return ActiveChargingSession.from_dict(
+            {
+                "sessionId": "s-1",
+                "updatedAt": "2026-06-15T12:05:00Z",
+                "ev": {"id": FAKE_EV_ID, "displayName": "Example EV"},
+                "evCharger": {"id": "wb-1", "displayName": "Example Wallbox"},
+                "chargingMode": "QUICK_CHARGE",
+                "phase": {
+                    "plugState": "PLUGGED_IN",
+                    "chargingState": "CHARGING",
+                    "powerSource": "GRID",
+                },
+                "soc": {"currentPercent": 70, "currentPercentSource": "MEASURED"},
+                "metrics": {
+                    "power": {"value": 11.0, "unit": "kW"},
+                    "energyDelivered": {"value": 0, "unit": "kWh"},
+                    "durationMinutes": 0,
+                },
+                "plan": None,
+                "estimatedReach": {
+                    "targetSocPercent": 100,
+                    "reachAt": "2026-06-15T18:00:00Z",
+                },
+            }
+        )
+
+    def test_prints_empty_when_no_active_sessions(self, mock_system, capsys) -> None:
+        mock_system.get_active_ev_charging_sessions.return_value = []
+        _run("ev-sessions")
+        out = capsys.readouterr().out
+        assert "No active charging sessions." in out
+
+    def test_prints_populated_session_details(self, mock_system, capsys) -> None:
+        mock_system.get_active_ev_charging_sessions.return_value = [
+            self._active_session_mock()
+        ]
+        _run("ev-sessions")
+        out = capsys.readouterr().out
+        assert "s-1" in out
+        assert "Example EV" in out
+        assert "Example Wallbox" in out
+        assert "QUICK_CHARGE" in out
+        assert "PLUGGED_IN" in out
+        assert "70%" in out
+        assert "11.000 kW" in out
+        assert "100%" in out
+
+
+# ---------------------------------------------------------------------------
+# ev-sessions-month
+# ---------------------------------------------------------------------------
+
+
+class TestCmdEvSessionsMonth:
+    def _month_result_mock(self) -> MagicMock:
+        from onekommafive.models import ChargingSessionsForMonth
+
+        return ChargingSessionsForMonth.from_dict(
+            {
+                "ev": {"id": FAKE_EV_ID, "displayName": "Example EV"},
+                "month": "2026-06-01T00:00:00+02:00",
+                "summary": {
+                    "energyDelivered": {"value": 16.0, "unit": "kWh"},
+                    "totalCost": {"amount": "2.55", "currency": "EUR"},
+                },
+                "sessions": [
+                    {
+                        "sessionId": "s-42",
+                        "status": "COMPLETED",
+                        "startedAt": "2026-06-15T12:00:00Z",
+                        "endedAt": "2026-06-15T18:00:00Z",
+                        "summary": {
+                            "energyDelivered": {"value": 15.0, "unit": "kWh"},
+                            "totalCost": {"amount": "2.50", "currency": "EUR"},
+                        },
+                        "evCharger": {"id": "wb-1", "displayName": "Example Wallbox"},
+                        "energy": {
+                            "fromPv": {"value": 4.5, "unit": "kWh"},
+                            "fromGrid": {"value": 9.0, "unit": "kWh"},
+                            "fromBattery": {"value": 1.5, "unit": "kWh"},
+                        },
+                        "cost": {
+                            "averageGridPrice": {
+                                "price": {"amount": "0.26", "currency": "EUR"},
+                                "unit": "kWh",
+                            },
+                            "averagePrice": {
+                                "price": {"amount": "0.16", "currency": "EUR"},
+                                "unit": "kWh",
+                            },
+                        },
+                        "soc": {
+                            "startPercent": 60,
+                            "startPercentSource": "MEASURED",
+                            "endPercent": 75,
+                            "endPercentSource": "MEASURED",
+                            "deltaPercent": 15,
+                            "deltaPercentSource": "CALCULATED",
+                        },
+                        "assignedEvOnboardingType": "AUTOMATED",
+                        "ratedCapacity": {"value": 80, "unit": "kWh"},
+                        "dataQualityIssues": ["pv_direct_out_of_range"],
+                    }
+                ],
+            }
+        )
+
+    def test_prints_monthly_total_and_session_details(
+        self, mock_system, capsys
+    ) -> None:
+        ev = make_ev_charger_mock()
+        ev.get_charging_sessions_for_month.return_value = self._month_result_mock()
+        mock_system.get_ev_chargers.return_value = [ev]
+        _run("ev-sessions-month", "2026-06")
+        ev.get_charging_sessions_for_month.assert_called_once_with(
+            datetime.date(2026, 6, 1)
+        )
+        out = capsys.readouterr().out
+        assert "s-42" in out
+        assert "COMPLETED" in out
+        assert "16.00 kWh" in out
+        assert "2.55 EUR" in out
+        assert "15.00 kWh" in out
+        assert "pv 4.50 kWh" in out
+        assert "grid 9.00 kWh" in out
+        assert "battery 1.50 kWh" in out
+        assert "0.2600 EUR/kWh" in out
+        assert "60%" in out and "75%" in out
+        assert "pv_direct_out_of_range" in out
+
+    def test_prints_empty_when_no_sessions(self, mock_system, capsys) -> None:
+        from onekommafive.models import ChargingSessionsForMonth
+
+        ev = make_ev_charger_mock()
+        ev.get_charging_sessions_for_month.return_value = (
+            ChargingSessionsForMonth.from_dict(
+                {
+                    "ev": {"id": FAKE_EV_ID, "displayName": "Example EV"},
+                    "month": "2026-01-01T00:00:00+01:00",
+                    "summary": {
+                        "energyDelivered": {"value": 0, "unit": "kWh"},
+                        "totalCost": {"amount": "0.00", "currency": "EUR"},
+                    },
+                    "sessions": [],
+                }
+            )
+        )
+        mock_system.get_ev_chargers.return_value = [ev]
+        _run("ev-sessions-month", "2026-01")
+        assert "No completed sessions" in capsys.readouterr().out
+
+    def test_exits_on_invalid_month(self, mock_system) -> None:
+        mock_system.get_ev_chargers.return_value = [make_ev_charger_mock()]
+        with pytest.raises(SystemExit):
+            _run("ev-sessions-month", "not-a-month")
+
+
+# ---------------------------------------------------------------------------
+# ev-summaries
+# ---------------------------------------------------------------------------
+
+
+class TestCmdEvSummaries:
+    def test_prints_month_rows(self, mock_system, capsys) -> None:
+        from onekommafive.models import EvChargingHistory
+
+        ev = make_ev_charger_mock()
+        ev.get_monthly_summaries.return_value = EvChargingHistory.from_dict(
+            {
+                "ev": {"id": FAKE_EV_ID, "displayName": "Example EV"},
+                "years": [
+                    {
+                        "year": "2026-01-01T00:00:00+01:00",
+                        "months": [
+                            {
+                                "month": "2026-06-01T00:00:00+02:00",
+                                "summary": {
+                                    "energyDelivered": {"value": 60.0, "unit": "kWh"},
+                                    "totalCost": {
+                                        "amount": "15.00",
+                                        "currency": "EUR",
+                                    },
+                                },
+                            },
+                            {
+                                "month": "2026-05-01T00:00:00+02:00",
+                                "summary": {
+                                    "energyDelivered": {"value": 100.0, "unit": "kWh"},
+                                    "totalCost": {
+                                        "amount": "20.00",
+                                        "currency": "EUR",
+                                    },
+                                },
+                            },
+                        ],
+                    }
+                ],
+            }
+        )
+        mock_system.get_ev_chargers.return_value = [ev]
+        _run("ev-summaries")
+        out = capsys.readouterr().out
+        assert "2026-06-01T00:00:00+02:00" in out
+        assert "60.00 kWh" in out
+        assert "15.00 EUR" in out
+        assert "2026-05-01T00:00:00+02:00" in out
+        assert "100.00 kWh" in out
+
+    def test_prints_empty_when_no_history(self, mock_system, capsys) -> None:
+        from onekommafive.models import EvChargingHistory
+
+        ev = make_ev_charger_mock()
+        ev.get_monthly_summaries.return_value = EvChargingHistory.from_dict(
+            {"ev": {"id": FAKE_EV_ID, "displayName": "Example EV"}, "years": []}
+        )
+        mock_system.get_ev_chargers.return_value = [ev]
+        _run("ev-summaries")
+        assert "No monthly summaries" in capsys.readouterr().out
+
+
+# ---------------------------------------------------------------------------
 # ems
 # ---------------------------------------------------------------------------
 
