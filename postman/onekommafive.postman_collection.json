@@ -947,6 +947,29 @@
             "description": "`overrideAutoSettings: false` → auto mode. `true` → manual override. Returns 201 on success."
           },
           "response": []
+        },
+        {
+          "name": "Get EMS priorities",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/sites/{{siteId}}/ems/priorities",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "sites",
+                "{{siteId}}",
+                "ems",
+                "priorities"
+              ]
+            },
+            "description": "EMS device priority order. Live-probed 2026-12-18 on a GridX-managed account: server returns `501 NotImplementedException: Retrieving EMS priorities for gridX sites is not implemented`. Route exists in the backend; GridX-managed setups have no implementation. Likely answers 200 on Enphase-based and other non-GridX accounts. Not wrapped by the Python SDK yet; shape unknown until a non-GridX HAR surfaces it."
+          },
+          "response": []
         }
       ]
     },
@@ -1232,6 +1255,64 @@
               ]
             },
             "description": "Vendor-orchestrated charging sessions, not raw wallbox power flow. Returns `{\"sessions\": []}` on accounts whose EV asset carries `connectionStatus.status = \"UNKNOWN\"` and `dataSource = \"USER_INPUT\"`, the two markers of a non-vendor-integrated vehicle (no VW WeConnect, Tesla API or similar OEM link); the per-EV flag `evChargingSessionsSupported` (see `Get EV (by id)`) also gates this. On gated accounts the response stays empty even while the wallbox is actively charging (verified 2026-09-29: ~11 kW on `liveHeroView.evChargersAggregated.power`, this endpoint `[]` throughout). To see a populated response, the account needs an OEM-integrated EV and a wallbox with `evChargingSessionsSupported: true`. Shape of a populated session is unknown until such an account is available. Not wrapped by the Python SDK; see `API.md` → *Endpoints observed but not wrapped* and `docs/faq.md` → *`/ev-charging-sessions/active` returns `{\"sessions\": []}` even while my EV is charging*."
+          },
+          "response": []
+        },
+        {
+          "name": "Get EV charging sessions for month",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/sites/{{siteId}}/assets/evs/{{evId}}/charging-sessions?month=2026-12-01T00:00:00.000Z",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "sites",
+                "{{siteId}}",
+                "assets",
+                "evs",
+                "{{evId}}",
+                "charging-sessions"
+              ],
+              "query": [
+                {
+                  "key": "month",
+                  "value": "2026-12-01T00:00:00.000Z",
+                  "description": "ISO-8601 datetime; a bare date is rejected 400."
+                }
+              ]
+            },
+            "description": "Per-vehicle charging-session detail for one calendar month. Live-probed 2026-12-18; the server validates the `month` query as a full ISO-8601 datetime (`2026-12-01T00:00:00Z` or `.000Z`; a plain `YYYY-MM-DD` string is rejected 400). Response shape:\n```json\n{\n  \"ev\": {\"id\": \"<uuid>\", \"displayName\": \"<string>\"},\n  \"month\": \"2026-12-01T00:00:00+01:00\",\n  \"summary\": {\n    \"energyDelivered\": {\"value\": 0, \"unit\": \"kWh\"},\n    \"totalCost\": {\"amount\": \"0.00\", \"currency\": \"EUR\"}\n  },\n  \"sessions\": []\n}\n```\nOn accounts whose wallbox has no vendor-integrated session backend (GridX-managed hardware, `evChargingSessionsSupported` absent or false on the EV asset), `summary` reads zero and `sessions` stays empty even for months with actual charging activity. Element shape of a populated `sessions[]` is only observable on Enphase-style/OEM-integrated accounts. Not wrapped by the Python SDK yet; shape stays in `endpoints-reference` memory until an Enphase-HAR surfaces a populated response."
+          },
+          "response": []
+        },
+        {
+          "name": "Get EV charging monthly summaries",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/sites/{{siteId}}/assets/evs/{{evId}}/charging-sessions/monthly-summaries",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "sites",
+                "{{siteId}}",
+                "assets",
+                "evs",
+                "{{evId}}",
+                "charging-sessions",
+                "monthly-summaries"
+              ]
+            },
+            "description": "Per-vehicle lifetime roll-up of monthly charging activity. Live-probed 2026-12-18 on a GridX-managed account: returns `200` with shape:\n```json\n{\n  \"ev\": {\"id\": \"<uuid>\", \"displayName\": \"<string>\"},\n  \"years\": []\n}\n```\n`years[]` stays empty on accounts without a vendor-integrated session backend. Element shape of a populated `years[]` (likely `{year, months:[{month, energyDelivered, totalCost,...}]}` based on the per-month sibling endpoint) is only observable on Enphase-style accounts. Not wrapped by the Python SDK yet."
           },
           "response": []
         }
