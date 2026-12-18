@@ -8,7 +8,14 @@ inspect responses, prototype new wrappers.
 
 ## Install Postman
 
-Download the desktop app from <https://www.postman.com/downloads/>.
+On macOS:
+
+```bash
+brew install --cask postman
+```
+
+On other platforms: download the desktop app from
+<https://www.postman.com/downloads/>.
 
 ## Import the collection
 
@@ -27,40 +34,61 @@ Download the desktop app from <https://www.postman.com/downloads/>.
 
 The vendor's Auth0 tenant guards the login page with a Cloudflare
 Turnstile captcha, so a headless `username+password` POST fails. Use
-one of the two bearer-token sources instead:
+one of the two bearer-token sources below instead.
 
-**Option A — the `onekommafive-login` console script** (recommended,
-same path the Python SDK uses). Runs an interactive browser sign-in and
-prints the refresh token:
+Both options end the same way: open the collection in Postman, switch
+to **Variables**, and paste the token into **Current value** (not
+*Initial value*). Postman keeps `Current value` on your device only, so
+a plain `Export → Only original data` does not leak the secret.
 
-```bash
-pipx run --spec "onekommafive[login]" onekommafive-login > rt.txt
-```
+### Option A — refresh token + bootstrap request (recommended)
 
-Paste the token from `rt.txt` into the collection variable
-`refreshToken` (see next step), then run the request **Auth → Refresh
-token** once. Its test script writes the fresh `access_token` into
-`accessToken` automatically.
+An interactive browser sign-in produces a long-lived refresh token.
+Paste it into `refreshToken` once; the **Auth → Refresh token** request
+exchanges it for a fresh `accessToken` whenever needed and keeps both
+variables up to date via post-response scripts.
 
-**Option B — grab an access token from the mobile app** (quick,
-ephemeral). On a logged-in phone, intercept a request from the
+Pick whichever source fits:
+
+- **`onekommafive-login` via pipx** (one-liner, needs a working `pipx`
+  on `PATH`):
+
+  ```bash
+  pipx run --spec "onekommafive[login]" onekommafive-login > rt.txt
+  ```
+
+- **Standalone binary from the Home Assistant integration releases**
+  (no Python needed). Pick the asset for your platform from the latest
+  `mrebbert/1komma5-ha` release:
+  - macOS, Apple Silicon:
+    <https://github.com/mrebbert/1komma5-ha/releases/latest/download/1komma5-login-macos-apple-silicon.zip>
+  - macOS, Intel:
+    <https://github.com/mrebbert/1komma5-ha/releases/latest/download/1komma5-login-macos-intel.zip>
+  - Windows:
+    <https://github.com/mrebbert/1komma5-ha/releases/latest/download/1komma5-login-windows.exe>
+
+  Unzip the macOS archive (`1komma5-login` binary inside), then run
+  `./1komma5-login` from a terminal. The binary drives the same
+  interactive browser flow and prints the refresh token to stdout.
+
+Then in Postman:
+
+1. Paste the refresh token into the collection variable `refreshToken`
+   (**Variables → Current value**).
+2. Fire the **Auth → Refresh token** request. Its post-response script
+   captures `access_token` and the rotated `refresh_token` into the
+   matching variables. From here on every protected request has a live
+   `accessToken` to use.
+3. Whenever a request later fails with `401`, hit **Auth → Refresh
+   token** again; no manual copy-paste.
+
+### Option B — grab an access token straight from the mobile app
+
+Quick, ephemeral. On a logged-in phone, intercept a request from the
 1KOMMA5° app (mitmproxy / Charles / HTTP Toolkit) and copy the
-`Authorization: Bearer …` header. Paste that token value directly into
-`accessToken`. It expires after a few hours; use Option A for lasting
-setups.
-
-## Paste the token into Postman
-
-Open the collection, switch to **Variables**, then edit **Current
-value** (not *Initial value*) for the variable you have:
-
-| Variable       | What goes here                                                   |
-|----------------|------------------------------------------------------------------|
-| `accessToken`  | Full JWT string. Required for every request outside *Auth*.      |
-| `refreshToken` | Long-lived token from `onekommafive-login`. Lets *Auth → Refresh token* mint a fresh access token when the current one expires. |
-
-Postman keeps `Current value` on your device only — a plain
-`Export → Only original data` does not leak the secret.
+`Authorization: Bearer …` header. Paste that value directly into the
+collection variable `accessToken` (**Variables → Current value**). The
+token expires after a few hours; for lasting setups use Option A.
 
 ## Populate path-variable IDs automatically
 
