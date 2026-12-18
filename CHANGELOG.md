@@ -8,6 +8,49 @@ Full per-commit history: <https://github.com/mrebbert/1komma5-api/commits/main>.
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-18
+
+### Added
+- Three new SDK methods wrap the EV charging-session endpoints that
+  the app has exposed for a while but the SDK did not yet cover:
+  - `System.get_active_ev_charging_sessions()` returns currently
+    running sessions on the site, with live power, SoC, plug/charging
+    state, estimated reach-time and power-source split. Site-scoped,
+    one call covers every registered vehicle.
+  - `EVCharger.get_charging_sessions_for_month(month)` returns every
+    completed session in one calendar month for the targeted vehicle.
+    Accepts `datetime.date`, `datetime.datetime` or `"YYYY-MM"` /
+    ISO-8601 strings; the SDK normalises to the full timestamp the
+    backend expects.
+  - `EVCharger.get_monthly_summaries()` returns per-month energy and
+    cost totals across every year the backend keeps, including zero
+    months, for the targeted vehicle.
+- New dataclasses in `onekommafive.models.ev`:
+  `ActiveChargingSession`, `CompletedChargingSession`,
+  `ChargingSessionsForMonth`, `MonthlyChargingSummary`,
+  `EvChargingHistory`. Energy is normalised to Wh, power to W, money
+  to a float EUR. SoC fields are `float` on a `0-100` scale, matching
+  `EVCharger.target_soc()` and `current_soc()`.
+- New EV-charger readers surface the SMARTCAR-gateway-only fields that
+  the site-scoped vehicle list now carries: `latest_soc()`,
+  `latest_soc_timestamp()`, `ev_charging_sessions_supported()`,
+  `gateway_id()`, `data_source()`, `emp_type()`, `phases_supported()`,
+  `max_charging_current_a()`, `model_year()`, `firmware()`.
+  `min_charging_current_a()` reads both the GridX-nested and the flat
+  SMARTCAR shape.
+- Three new CLI commands: `1k5 ev-sessions`, `1k5 ev-sessions-month
+  YYYY-MM` and `1k5 ev-summaries`, each reusing the existing `--ev`
+  selector where a vehicle scope is needed.
+
+### Changed
+- Open-ended string fields on the new session models (`plug_state`,
+  `charging_state`, `power_source`, `status`,
+  `assigned_ev_onboarding_type`, `*_source`, …) are typed as
+  `str | None` with the backend's currently observed values documented
+  per attribute. The SDK does not close the enum; new backend values
+  flow through unchanged. The same convention extends to
+  `EVCharger.data_source()`, `emp_type()` and `gateway_id()`.
+
 ## [1.7.0] - 2026-12-17
 
 ### Added
@@ -454,7 +497,8 @@ package; CI, docs and tests only. Safe to upgrade.
 - Python 3.13+ required. For Python 3.11/3.12 compatibility, pin
   `onekommafive<1.0`.
 
-[Unreleased]: https://github.com/mrebbert/1komma5-api/compare/v1.7.0...HEAD
+[Unreleased]: https://github.com/mrebbert/1komma5-api/compare/v1.8.0...HEAD
+[1.8.0]: https://github.com/mrebbert/1komma5-api/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/mrebbert/1komma5-api/compare/v1.6.2...v1.7.0
 [1.6.2]: https://github.com/mrebbert/1komma5-api/compare/v1.6.1...v1.6.2
 [1.6.1]: https://github.com/mrebbert/1komma5-api/compare/v1.6.0...v1.6.1
