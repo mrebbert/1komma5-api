@@ -8,10 +8,7 @@ inspect responses, prototype new wrappers.
 
 ## Install Postman
 
-- Desktop app: <https://www.postman.com/downloads/>
-- Web client:  <https://web.postman.co/> (free Postman account needed)
-
-Both import the same collection file.
+Download the desktop app from <https://www.postman.com/downloads/>.
 
 ## Import the collection
 
