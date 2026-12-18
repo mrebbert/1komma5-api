@@ -8,14 +8,23 @@ OAuth2 PKCE flow as the library and caches tokens at
 ## Setup
 
 Credentials and system identifier come from environment variables.
-Export them once per shell, or keep them in a `.env` next to your
-shell profile:
+Password-based first-time login is blocked by the vendor's Cloudflare
+Turnstile captcha; seed the token cache once with a refresh token
+(`onekommafive-login` writes `~/.cache/onekommafive/cli_token.json`;
+full steps in the README's [Captcha on the login page](https://github.com/mrebbert/1komma5-api#captcha-on-the-login-page)
+section). The CLI reuses that cache on every subsequent call.
+
+Export the identifiers once per shell, or keep them in a `.env` next
+to your shell profile:
 
 ```bash
 export ONEKOMMAFIVE_USERNAME="user@example.com"
-export ONEKOMMAFIVE_PASSWORD="s3cr3t"
 export ONEKOMMAFIVE_SYSTEM="00000000-0000-0000-0000-000000000000"
 ```
+
+`ONEKOMMAFIVE_PASSWORD` stays accepted for backward compatibility, but
+the CLI only reaches the API through the cached refresh token the
+one-off step above puts in place.
 
 The system UUID is the one that identifies your site at
 `heartbeat.1komma5grad.com`. If you own several systems, run
@@ -193,7 +202,11 @@ from onekommafive import Client, Systems
 
 
 async def main() -> None:
-    async with Client("user@example.com", "s3cr3t") as client:
+    async with Client.from_refresh_token(
+        "user@example.com",
+        "<refresh-token-from-onekommafive-login>",
+        token_cache="~/.cache/onekommafive/cli_token.json",
+    ) as client:
         systems = await Systems(client).get_systems()
         system = systems[0]
         prices = await system.get_heartbeat_prices()

@@ -74,36 +74,36 @@ Requests unless noted send `Authorization: Bearer $BEARER_TOKEN`. All personal i
 
 ```bash
 export ONEKOMMAFIVE_USERNAME="user@example.com"
-export ONEKOMMAFIVE_PASSWORD="s3cr3t"
 
 # Optional — pin to a specific system UUID (used by the CLI when
 # multiple systems are visible to the account).
 export ONEKOMMAFIVE_SYSTEM="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
 ```
 
+`ONEKOMMAFIVE_PASSWORD` stays accepted by `Client(username, password)` for backward compatibility, but the vendor's Auth0 tenant now guards the login page with a Cloudflare Turnstile captcha, so password-based first-time login fails. The real auth path is a one-off `onekommafive-login` (full steps in the README's [Captcha on the login page](https://github.com/mrebbert/1komma5-api#captcha-on-the-login-page) section) that seeds the token cache at `~/.cache/onekommafive/cli_token.json`; every later call reads the refresh token from there.
+
 ### Bearer token
 
-The API accepts a JWT valid for 24 hours. The easiest way to obtain one is via the Python client:
+The API accepts a JWT valid for 24 hours. Grab one from the refresh-token-seeded cache via the Python client:
 
 ```bash
 export BEARER_TOKEN=$(python -c '
+import asyncio, os
 from onekommafive import Client
-import os
-c = Client(os.environ["ONEKOMMAFIVE_USERNAME"], os.environ["ONEKOMMAFIVE_PASSWORD"])
-print(c.get_token())
+
+async def _token() -> str:
+    async with Client.from_refresh_token(
+        os.environ["ONEKOMMAFIVE_USERNAME"],
+        os.environ["ONEKOMMAFIVE_REFRESH_TOKEN"],
+        token_cache=os.path.expanduser("~/.cache/onekommafive/cli_token.json"),
+    ) as c:
+        return await c.get_token()
+
+print(asyncio.run(_token()))
 ')
 ```
 
-The token can also be printed once and exported manually for quick tests:
-
-```bash
-python -c '
-from onekommafive import Client
-import os
-c = Client(os.environ["ONEKOMMAFIVE_USERNAME"], os.environ["ONEKOMMAFIVE_PASSWORD"])
-print(c.get_token())
-'
-```
+`ONEKOMMAFIVE_REFRESH_TOKEN` holds the value printed by `onekommafive-login`. On every subsequent run the SDK reads the cache directly, so the environment variable is only needed for the first seeding.
 
 ### Base URLs
 

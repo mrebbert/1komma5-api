@@ -57,25 +57,32 @@ adding code.
 
 `tests/test_integration.py` makes real calls against the 1KOMMA5° API,
 read-only, no mutations. Credentials come from environment variables and
-are **never** committed to the repo.
+are **never** committed to the repo. First run only: capture a refresh
+token through `onekommafive-login` and let the SDK persist it into the
+cache (full steps in the README's [Captcha on the login page](https://github.com/mrebbert/1komma5-api#captcha-on-the-login-page)
+section). After that, the environment variables alone are enough for CI
+and local runs:
 
 ```bash
 export ONEKOMMAFIVE_USERNAME=you@example.com
-export ONEKOMMAFIVE_PASSWORD=...
+export ONEKOMMAFIVE_PASSWORD=...   # kept for backward compat; the cache is what actually unlocks the API
 uv run pytest tests/test_integration.py -v
 ```
 
-Omit the variables and the test module auto-skips.
+Omit `ONEKOMMAFIVE_USERNAME` and the test module auto-skips.
 
 ## Probing for new API versions
 
 `scripts/probe_versions.py` walks every endpoint the client wraps and
 asks `v{N+1}..v{N+5}` for each path. Run it after a 1KOMMA5° app update
-to catch version bumps early:
+to catch version bumps early. The script reuses the same token cache
+the CLI populates, so the first-run captcha step (see the
+[integration-tests section](#integration-tests-require-credentials)
+above) is a prerequisite:
 
 ```bash
 export ONEKOMMAFIVE_USERNAME=you@example.com
-export ONEKOMMAFIVE_PASSWORD=...
+export ONEKOMMAFIVE_PASSWORD=...   # kept for backward compat; the cache does the actual lifting
 PYTHONPATH=. uv run python scripts/probe_versions.py
 ```
 

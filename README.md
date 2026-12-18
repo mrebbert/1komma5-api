@@ -72,11 +72,11 @@ The Home Assistant integration carries the same flow as a config-flow option, se
 
 ## Quick start
 
-Set your 1KOMMA5° credentials once via environment variables. All CLI commands and the token cache pick them up automatically:
+Before the first call, seed the token cache with a refresh token: a plain password login hits the captcha described above and fails. Follow the [Captcha on the login page](#captcha-on-the-login-page) section once (`onekommafive-login` writes the cache at `~/.cache/onekommafive/cli_token.json`). After that, every CLI call, every Python example below, and `scripts/probe_versions.py` reuse the cache on their own.
 
 ```bash
+# Used by CLI, examples, probe scripts to pick the right cache entry.
 export ONEKOMMAFIVE_USERNAME="user@example.com"
-export ONEKOMMAFIVE_PASSWORD="s3cr3t"
 
 # Optional — pin to a specific system (default: first system on the account)
 export ONEKOMMAFIVE_SYSTEM="<system-uuid>"
@@ -84,6 +84,8 @@ export ONEKOMMAFIVE_SYSTEM="<system-uuid>"
 # Optional — API route: "bff" (default, the vendor web app's gateway) or "direct"
 export ONEKOMMAFIVE_GATEWAY="bff"
 ```
+
+`ONEKOMMAFIVE_PASSWORD` stays accepted by `Client(username, password)` for backward compatibility, but the first contact with the vendor's auth endpoint hits the captcha and raises `AuthenticationError`. Only the cached refresh-token path reaches the API.
 
 ### Command-line interface
 
@@ -114,7 +116,11 @@ from onekommafive.models import ChargingMode
 
 
 async def main() -> None:
-    async with Client("user@example.com", "s3cr3t") as client:
+    async with Client.from_refresh_token(
+        "user@example.com",
+        "<refresh-token-from-onekommafive-login>",
+        token_cache="~/.cache/onekommafive/cli_token.json",
+    ) as client:
         system = (await Systems(client).get_systems())[0]
 
         # Live overview
@@ -153,25 +159,33 @@ async def main() -> None:
 asyncio.run(main())
 ```
 
-Inside Home Assistant, pass the shared client session so lifecycle stays with the host:
+Inside Home Assistant, pass the shared client session so lifecycle stays with the host. The HA integration captures the refresh token through its config-flow, so the SDK only sees a refresh-only client:
 
 ```python
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-client = Client(user, pw, session=async_get_clientsession(hass))
+client = Client.from_refresh_token(
+    user,
+    refresh_token,
+    session=async_get_clientsession(hass),
+)
 ```
 
 Every response is a fully-typed dataclass (see [Python models](#python-models) below); the package ships `py.typed` (PEP 561) so `mypy --strict` sees the whole surface.
 
 ### Python library (sync)
 
-For scripts, notebooks, and other callers who don't want to introduce `asyncio`, `onekommafive.sync` wraps the async API on a dedicated background event loop:
+For scripts, notebooks, and other callers who don't want to introduce `asyncio`, `onekommafive.sync` wraps the async API on a dedicated background event loop. The sync facade does not yet carry its own `from_refresh_token` constructor, so it relies on the on-disk token cache you seeded via the captcha section above; the password argument is ignored once the cache contains a valid refresh token:
 
 ```python
 from onekommafive.sync import Client, Systems
 from onekommafive.models import ChargingMode
 
-with Client("user@example.com", "s3cr3t") as client:
+with Client(
+    "user@example.com",
+    "",  # unused once the cache carries a valid refresh token
+    token_cache="~/.cache/onekommafive/cli_token.json",
+) as client:
     system = Systems(client).get_systems()[0]
     ov = system.get_live_overview()
     ev = system.get_ev_chargers()[0]
@@ -248,9 +262,10 @@ uv run pre-commit install
 uv run pytest
 ```
 
-Integration tests opt-in via `ONEKOMMAFIVE_USERNAME` / `ONEKOMMAFIVE_PASSWORD`
-environment variables (read-only, no mutations). Contribution policy
-and PR expectations: [CONTRIBUTING.md](CONTRIBUTING.md).
+Integration tests opt-in via `ONEKOMMAFIVE_USERNAME` plus a seeded
+token cache (see [Captcha on the login page](#captcha-on-the-login-page)
+for the one-time `onekommafive-login` step); they stay read-only.
+Contribution policy and PR expectations: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 See [CHANGELOG.md](CHANGELOG.md) for the release history, [API.md](API.md)
 for the full curl-level endpoint reference, and `scripts/probe_versions.py`

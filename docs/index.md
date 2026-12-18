@@ -15,13 +15,19 @@ Requires Python 3.13+.
 
 ## Quickstart
 
+The vendor's Auth0 tenant guards the login page with a Cloudflare Turnstile captcha, so password login no longer works for the first contact. Capture a refresh token once through `onekommafive-login` (see the [README's "Captcha on the login page" section](https://github.com/mrebbert/1komma5-api#captcha-on-the-login-page)), then feed it to `Client.from_refresh_token`:
+
 ```python
 import asyncio
 from onekommafive import Client, Systems
 
 
 async def main() -> None:
-    async with Client("user@example.com", "s3cr3t") as client:
+    async with Client.from_refresh_token(
+        "user@example.com",
+        "<refresh-token-from-onekommafive-login>",
+        token_cache="~/.cache/onekommafive/cli_token.json",
+    ) as client:
         systems = await Systems(client).get_systems()
         for system in systems:
             overview = await system.get_live_overview()
