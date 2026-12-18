@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "1KOMMA5° Heartbeat API",
-    "description": "Reverse-engineered endpoints used by the `onekommafive` Python client.\n\n**Hosts**\n- `heartbeat.1komma5grad.com` — main API (systems, energy, EMS, EV, weather, AI optimisations)\n- `customer-identity.1komma5grad.com` — user profile and active feature flags\n- `auth.1komma5grad.com` — Auth0 OAuth2 (PKCE) token endpoint\n\n**Auth**\nAll requests except those under `Auth` send `Authorization: Bearer {{accessToken}}` automatically. Obtain the token interactively via the iOS/Android app or via the `1k5` CLI, then paste it into the `accessToken` collection variable.\n\nThe `Auth → Refresh token` request expects a valid `refreshToken` collection variable. The Auth0 Authorization-Code-with-PKCE flow used by the mobile app is not modelled here because it requires an interactive browser step.\n\n**Path variables**\nPopulate the collection variables `systemId`, `siteId` (usually equal to `systemId`), `customerId`, and `evId` once — every request reuses them via `{{...}}`.",
+    "description": "Reverse-engineered endpoints used by the `onekommafive` Python client.\n\n**Hosts**\n- `heartbeat.1komma5grad.com` — main API (systems, energy, EMS, EV, weather, AI optimisations)\n- `customer-identity.1komma5grad.com` — user profile and active feature flags\n- `auth.1komma5grad.com` — Auth0 OAuth2 (PKCE) token endpoint\n\n**Auth**\nAll requests except those under `Auth` send `Authorization: Bearer {{accessToken}}` automatically. Obtain the token interactively via the iOS/Android app or via the `1k5` CLI, then paste it into the `accessToken` collection variable.\n\nThe `Auth → Refresh token` request expects a valid `refreshToken` collection variable. The Auth0 Authorization-Code-with-PKCE flow used by the mobile app is not modelled here because it requires an interactive browser step.\n\n**Path variables**\nThe collection variables `systemId`, `siteId` (equal to `systemId` on this API), `customerId`, `userId`, and `evId` are populated automatically by post-response scripts on four bootstrap requests. Fire them once in this order: `User → Get current user` (sets `userId`), `Systems → List systems` (sets `systemId` + `siteId`), `Systems → Get system details` (sets `customerId`), `EV Chargers → List EV chargers` (sets `evId`). Or use **Run collection** on the whole collection — the requests already sit in that order. Values land in `currentValue` only, so a plain export does not leak them.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -193,7 +193,25 @@
             },
             "description": "Returns the authenticated user's profile: id, email, first/last name, phone, status, external_id, and the `connectedSystems` list (all sites the user has access to, with per-site name and address). Use `connectedSystems[i].systemId` to switch between multi-site accounts."
           },
-          "response": []
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Capture userId from GET /users/me so notification endpoints work",
+                  "// without a manual copy-paste. Stored in currentValue only.",
+                  "if (pm.response.code === 200) {",
+                  "    const j = pm.response.json();",
+                  "    if (j && j.id) {",
+                  "        pm.collectionVariables.set('userId', j.id);",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -218,7 +236,32 @@
             },
             "description": "List all systems (sites) the authenticated user has access to."
           },
-          "response": []
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Capture the first non-placeholder system id into both",
+                  "// systemId and siteId (they match on this API). Response is a",
+                  "// paginated envelope: {pageIndex, pageSize, totalItems,",
+                  "// totalPages, data:[...]}. Stored in currentValue only.",
+                  "if (pm.response.code === 200) {",
+                  "    const j = pm.response.json();",
+                  "    const rows = Array.isArray(j) ? j : (j && j.data) || [];",
+                  "    const first = rows.find(function (s) {",
+                  "        return s && s.id && s.id !== '00000000-0000-0000-0000-000000000000';",
+                  "    });",
+                  "    if (first) {",
+                  "        pm.collectionVariables.set('systemId', first.id);",
+                  "        pm.collectionVariables.set('siteId', first.id);",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Get system",
@@ -261,7 +304,26 @@
             },
             "description": "Extended metadata: `empType`, technical contact, embedded customer, smart-meter flags, `earliestMeasurement`, `deviceGateways[]`, `externalPartnerId` (external partner UUID; null for consumer-direct accounts). Also brings back v2-only `energyTraderActive` / `electricityContractActive`."
           },
-          "response": []
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Capture customerId from the embedded customer block on the",
+                  "// details endpoint. Stored in currentValue only.",
+                  "if (pm.response.code === 200) {",
+                  "    const j = pm.response.json();",
+                  "    const cid = j && ((j.customer && j.customer.id) || j.customerId);",
+                  "    if (cid) {",
+                  "        pm.collectionVariables.set('customerId', cid);",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Get site status and assets",
@@ -997,7 +1059,25 @@
             },
             "description": "Vehicle-side profiles (chargingMode, targetSoc, schedules). For the physical wallbox hardware use `List wallboxes` below."
           },
-          "response": []
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Capture the first EV asset id into evId. Stored in currentValue only.",
+                  "if (pm.response.code === 200) {",
+                  "    const j = pm.response.json();",
+                  "    const first = Array.isArray(j) ? j[0] : null;",
+                  "    if (first && first.id) {",
+                  "        pm.collectionVariables.set('evId', first.id);",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "List wallboxes (hardware)",
