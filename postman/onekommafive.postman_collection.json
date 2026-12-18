@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "1KOMMA5° Heartbeat API",
-    "description": "Reverse-engineered endpoints used by the `onekommafive` Python client.\n\n**Hosts**\n- `heartbeat.1komma5grad.com` — main API (systems, energy, EMS, EV, weather, AI optimisations)\n- `customer-identity.1komma5grad.com` — user profile and active feature flags\n- `auth.1komma5grad.com` — Auth0 OAuth2 (PKCE) token endpoint\n\n**Auth**\nAll requests except those under `Auth` send `Authorization: Bearer {{accessToken}}` automatically. Obtain the token interactively via the iOS/Android app or via the `1k5` CLI, then paste it into the `accessToken` collection variable.\n\nThe `Auth → Refresh token` request expects a valid `refreshToken` collection variable. The Auth0 Authorization-Code-with-PKCE flow used by the mobile app is not modelled here because it requires an interactive browser step.\n\n**Path variables**\nThe collection variables `systemId`, `siteId` (equal to `systemId` on this API), `customerId`, `userId`, and `evId` are populated automatically by post-response scripts on four bootstrap requests. Fire them once in this order: `User → Get current user` (sets `userId`), `Systems → List systems` (sets `systemId` + `siteId`), `Systems → Get system details` (sets `customerId`), `EV Chargers → List EV chargers` (sets `evId`). Or use **Run collection** on the whole collection — the requests already sit in that order. Values land in `currentValue` only, so a plain export does not leak them.",
+    "description": "Reverse-engineered endpoints used by the `onekommafive` Python client.\n\n**Hosts**\nAll data requests go through the BFF gateway `heartbeat-bff.1komma5grad.com`, the same route the vendor's web app and the SDK default to since v1.4.0. Three collection variables slice it:\n- `baseUrl` = `https://heartbeat-bff.1komma5grad.com/heartbeat` for everything the legacy `heartbeat.1komma5grad.com/api/...` host used to serve\n- `identityUrl` = `https://heartbeat-bff.1komma5grad.com/customer-identity` for the legacy `customer-identity.1komma5grad.com/api/...` host\n- `bffUrl` = `https://heartbeat-bff.1komma5grad.com/bff` for the two BFF-exclusive endpoints (`active-features`, `price-guarantee`)\n- `authUrl` = `https://auth.1komma5grad.com` for Auth0 OAuth2 (PKCE) tokens\n\n**Auth**\nAll requests except those under `Auth` send `Authorization: Bearer {{accessToken}}` automatically. Obtain the token interactively via the iOS/Android app or via the `1k5` CLI, then paste it into the `accessToken` collection variable.\n\nThe `Auth → Refresh token` request expects a valid `refreshToken` collection variable. The Auth0 Authorization-Code-with-PKCE flow used by the mobile app is not modelled here because it requires an interactive browser step.\n\n**Path variables**\nThe collection variables `systemId`, `siteId` (equal to `systemId` on this API), `customerId`, `userId`, and `evId` are populated automatically by post-response scripts on four bootstrap requests. Fire them once in this order: `User → Get current user` (sets `userId`), `Systems → List systems` (sets `systemId` + `siteId`), `Systems → Get system details` (sets `customerId`), `EV Chargers → List EV chargers` (sets `evId`). Or use **Run collection** on the whole collection — the requests already sit in that order. Values land in `currentValue` only, so a plain export does not leak them.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -17,12 +17,12 @@
   "variable": [
     {
       "key": "baseUrl",
-      "value": "https://heartbeat.1komma5grad.com",
+      "value": "https://heartbeat-bff.1komma5grad.com/heartbeat",
       "type": "string"
     },
     {
       "key": "identityUrl",
-      "value": "https://customer-identity.1komma5grad.com",
+      "value": "https://heartbeat-bff.1komma5grad.com/customer-identity",
       "type": "string"
     },
     {
@@ -75,6 +75,11 @@
       "value": "",
       "type": "string",
       "description": "User UUID (from GET /api/v1/users/me — used by notification endpoints)."
+    },
+    {
+      "key": "bffUrl",
+      "value": "https://heartbeat-bff.1komma5grad.com/bff",
+      "type": "string"
     }
   ],
   "item": [
@@ -180,12 +185,11 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{identityUrl}}/api/v1/users/me",
+              "raw": "{{identityUrl}}/v1/users/me",
               "host": [
                 "{{identityUrl}}"
               ],
               "path": [
-                "api",
                 "v1",
                 "users",
                 "me"
@@ -224,12 +228,11 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v2/systems",
+              "raw": "{{baseUrl}}/v2/systems",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "v2",
                 "systems"
               ]
@@ -269,12 +272,11 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v4/systems/{{systemId}}",
+              "raw": "{{baseUrl}}/v4/systems/{{systemId}}",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "v4",
                 "systems",
                 "{{systemId}}"
@@ -290,12 +292,11 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/systems/{{systemId}}/details",
+              "raw": "{{baseUrl}}/v1/systems/{{systemId}}/details",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "v1",
                 "systems",
                 "{{systemId}}",
@@ -331,12 +332,11 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v3/sites/{{siteId}}/status-and-assets",
+              "raw": "{{baseUrl}}/v3/sites/{{siteId}}/status-and-assets",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "v3",
                 "sites",
                 "{{siteId}}",
@@ -353,12 +353,11 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/sites/{{siteId}}/system-info",
+              "raw": "{{baseUrl}}/v1/sites/{{siteId}}/system-info",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "v1",
                 "sites",
                 "{{siteId}}",
@@ -375,18 +374,21 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{identityUrl}}/api/v2/customers/{{customerId}}/sites/{{siteId}}/active-features",
+              "raw": "{{bffUrl}}/v1/active-features/sites/{{siteId}}?customerId={{customerId}}",
               "host": [
-                "{{identityUrl}}"
+                "{{bffUrl}}"
               ],
               "path": [
-                "api",
-                "v2",
-                "customers",
-                "{{customerId}}",
+                "v1",
+                "active-features",
                 "sites",
-                "{{siteId}}",
-                "active-features"
+                "{{siteId}}"
+              ],
+              "query": [
+                {
+                  "key": "customerId",
+                  "value": "{{customerId}}"
+                }
               ]
             },
             "description": "List of active feature flags (e.g. DYNAMIC_TARIFF, TIME_OF_USE_OPTIMIZATION, SMART_CHARGING). `customerId` comes from `/systems/{id}/details`."
@@ -399,12 +401,11 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v2/device-gateways?systemId={{systemId}}",
+              "raw": "{{baseUrl}}/v2/device-gateways?systemId={{systemId}}",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "v2",
                 "device-gateways"
               ],
@@ -425,12 +426,11 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/sites/{{siteId}}/smart-meter",
+              "raw": "{{baseUrl}}/v1/sites/{{siteId}}/smart-meter",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "v1",
                 "sites",
                 "{{siteId}}",
@@ -447,12 +447,11 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v3/sites/{{siteId}}/details",
+              "raw": "{{baseUrl}}/v3/sites/{{siteId}}/details",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "v3",
                 "sites",
                 "{{siteId}}",
@@ -469,12 +468,11 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v2/sites/{{siteId}}/details",
+              "raw": "{{baseUrl}}/v2/sites/{{siteId}}/details",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "v2",
                 "sites",
                 "{{siteId}}",
@@ -491,12 +489,11 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v2/sites/{{siteId}}/status-and-assets",
+              "raw": "{{baseUrl}}/v2/sites/{{siteId}}/status-and-assets",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "v2",
                 "sites",
                 "{{siteId}}",
@@ -518,12 +515,11 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v3/systems/{{systemId}}/live-overview",
+              "raw": "{{baseUrl}}/v3/systems/{{systemId}}/live-overview",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "v3",
                 "systems",
                 "{{systemId}}",
@@ -545,12 +541,11 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v2/systems/{{systemId}}/energy-today?resolution=1h",
+              "raw": "{{baseUrl}}/v2/systems/{{systemId}}/energy-today?resolution=1h",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "v2",
                 "systems",
                 "{{systemId}}",
@@ -573,12 +568,11 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v3/systems/{{systemId}}/energy-historical?from=2026-06-01&to=2026-06-02&resolution=1h",
+              "raw": "{{baseUrl}}/v3/systems/{{systemId}}/energy-historical?from=2026-06-01&to=2026-06-02&resolution=1h",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "v3",
                 "systems",
                 "{{systemId}}",
@@ -612,12 +606,11 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v5/systems/{{systemId}}/charts/market-prices?from=2026-06-12T00:00:00Z&to=2026-06-13T00:00:00Z&resolution=1h",
+              "raw": "{{baseUrl}}/v5/systems/{{systemId}}/charts/market-prices?from=2026-06-12T00:00:00Z&to=2026-06-13T00:00:00Z&resolution=1h",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "v5",
                 "systems",
                 "{{systemId}}",
@@ -652,12 +645,11 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/systems/{{systemId}}/energy-savings?from=2026-07-01&to=2026-07-31",
+              "raw": "{{baseUrl}}/v1/systems/{{systemId}}/energy-savings?from=2026-07-01&to=2026-07-31",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "v1",
                 "systems",
                 "{{systemId}}",
@@ -692,12 +684,11 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v2/systems/{{systemId}}/price-customizations",
+              "raw": "{{baseUrl}}/v2/systems/{{systemId}}/price-customizations",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "v2",
                 "systems",
                 "{{systemId}}",
@@ -714,12 +705,11 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v2/comparison-price?siteId={{siteId}}",
+              "raw": "{{baseUrl}}/v2/comparison-price?siteId={{siteId}}",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "v2",
                 "comparison-price"
               ],
@@ -741,24 +731,18 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{identityUrl}}/api/v1/customers/{{customerId}}/price-guarantee?systemId={{systemId}}",
+              "raw": "{{bffUrl}}/v1/energy-markets/sites/{{siteId}}/price-guarantee",
               "host": [
-                "{{identityUrl}}"
+                "{{bffUrl}}"
               ],
               "path": [
-                "api",
                 "v1",
-                "customers",
-                "{{customerId}}",
+                "energy-markets",
+                "sites",
+                "{{siteId}}",
                 "price-guarantee"
               ],
-              "query": [
-                {
-                  "key": "systemId",
-                  "value": "{{systemId}}",
-                  "description": "REQUIRED. Naming quirk: path takes customerId but the query param is 'systemId' (not customerId, not siteId). Without it → HTTP 400."
-                }
-              ]
+              "query": []
             },
             "description": "Contractual electricity-price guarantee (`priceGuaranteeValue`, `priceGuaranteeUnit` e.g. 'ct/kWh', `priceGuaranteeVersion` e.g. 'DE_PRICE_GUARANTEE_V2'). Sits on the `customer-identity` host."
           },
@@ -776,12 +760,11 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{identityUrl}}/api/v3/customers/{{customerId}}",
+              "raw": "{{identityUrl}}/v3/customers/{{customerId}}",
               "host": [
                 "{{identityUrl}}"
               ],
               "path": [
-                "api",
                 "v3",
                 "customers",
                 "{{customerId}}"
@@ -797,12 +780,11 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{identityUrl}}/api/v1/customers/{{customerId}}/subscriptions",
+              "raw": "{{identityUrl}}/v1/customers/{{customerId}}/subscriptions",
               "host": [
                 "{{identityUrl}}"
               ],
               "path": [
-                "api",
                 "v1",
                 "customers",
                 "{{customerId}}",
@@ -819,12 +801,11 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v2/sites/{{siteId}}/subscription-eligibility",
+              "raw": "{{baseUrl}}/v2/sites/{{siteId}}/subscription-eligibility",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "v2",
                 "sites",
                 "{{siteId}}",
@@ -847,12 +828,11 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/users/{{userId}}/notifications/latest?systemId={{systemId}}",
+              "raw": "{{baseUrl}}/v1/users/{{userId}}/notifications/latest?systemId={{systemId}}",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "v1",
                 "users",
                 "{{userId}}",
@@ -877,12 +857,11 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/systems/{{systemId}}/users/{{userId}}/notifications/settings",
+              "raw": "{{baseUrl}}/v1/systems/{{systemId}}/users/{{userId}}/notifications/settings",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "v1",
                 "systems",
                 "{{systemId}}",
@@ -908,12 +887,11 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/supported-versions",
+              "raw": "{{baseUrl}}/v1/supported-versions",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "v1",
                 "supported-versions"
               ]
@@ -933,12 +911,11 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/systems/{{systemId}}/weather",
+              "raw": "{{baseUrl}}/v1/systems/{{systemId}}/weather",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "v1",
                 "systems",
                 "{{systemId}}",
@@ -960,12 +937,11 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/systems/{{systemId}}/ems/actions/get-settings",
+              "raw": "{{baseUrl}}/v1/systems/{{systemId}}/ems/actions/get-settings",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "v1",
                 "systems",
                 "{{systemId}}",
@@ -992,12 +968,11 @@
               "raw": "{\n  \"manualSettings\": {},\n  \"overrideAutoSettings\": false\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/api/v1/systems/{{systemId}}/ems/actions/set-manual-override",
+              "raw": "{{baseUrl}}/v1/systems/{{systemId}}/ems/actions/set-manual-override",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "v1",
                 "systems",
                 "{{systemId}}",
@@ -1016,12 +991,11 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/sites/{{siteId}}/ems/priorities",
+              "raw": "{{baseUrl}}/v1/sites/{{siteId}}/ems/priorities",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "v1",
                 "sites",
                 "{{siteId}}",
@@ -1044,12 +1018,11 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v2/sites/{{systemId}}/assets/evs",
+              "raw": "{{baseUrl}}/v2/sites/{{systemId}}/assets/evs",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "v2",
                 "sites",
                 "{{systemId}}",
@@ -1085,12 +1058,11 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/sites/{{systemId}}/assets/ev-chargers",
+              "raw": "{{baseUrl}}/v1/sites/{{systemId}}/assets/ev-chargers",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "v1",
                 "sites",
                 "{{systemId}}",
@@ -1108,12 +1080,11 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/sites/{{siteId}}/assets/evs/displayed-ev-charging-modes",
+              "raw": "{{baseUrl}}/v1/sites/{{siteId}}/assets/evs/displayed-ev-charging-modes",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "v1",
                 "sites",
                 "{{siteId}}",
@@ -1141,12 +1112,11 @@
               "raw": "{\n  \"chargeSettings\": {\n    \"chargingMode\": \"SMART_CHARGE\"\n  }\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/api/v2/sites/{{systemId}}/assets/evs/{{evId}}",
+              "raw": "{{baseUrl}}/v2/sites/{{systemId}}/assets/evs/{{evId}}",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "v2",
                 "sites",
                 "{{systemId}}",
@@ -1174,12 +1144,11 @@
               "raw": "{\n  \"chargeSettings\": {\n    \"targetSoc\": 0.8\n  }\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/api/v2/sites/{{systemId}}/assets/evs/{{evId}}",
+              "raw": "{{baseUrl}}/v2/sites/{{systemId}}/assets/evs/{{evId}}",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "v2",
                 "sites",
                 "{{systemId}}",
@@ -1207,12 +1176,11 @@
               "raw": "{\n  \"manualSoc\": 0.45\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/api/v2/sites/{{systemId}}/assets/evs/{{evId}}",
+              "raw": "{{baseUrl}}/v2/sites/{{systemId}}/assets/evs/{{evId}}",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "v2",
                 "sites",
                 "{{systemId}}",
@@ -1240,12 +1208,11 @@
               "raw": "{\n  \"chargeSettings\": {\n    \"primaryScheduleDepartureTime\": \"07:30\"\n  }\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/api/v2/sites/{{systemId}}/assets/evs/{{evId}}",
+              "raw": "{{baseUrl}}/v2/sites/{{systemId}}/assets/evs/{{evId}}",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "v2",
                 "sites",
                 "{{systemId}}",
@@ -1273,12 +1240,11 @@
               "raw": "{\n  \"chargerId\": \"{{chargerId}}\"\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/api/v2/sites/{{systemId}}/assets/evs/{{evId}}",
+              "raw": "{{baseUrl}}/v2/sites/{{systemId}}/assets/evs/{{evId}}",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "v2",
                 "sites",
                 "{{systemId}}",
@@ -1297,12 +1263,11 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v2/sites/{{systemId}}/assets/evs/{{evId}}",
+              "raw": "{{baseUrl}}/v2/sites/{{systemId}}/assets/evs/{{evId}}",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "v2",
                 "sites",
                 "{{systemId}}",
@@ -1321,12 +1286,11 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/sites/{{siteId}}/ev-charging-sessions/active",
+              "raw": "{{baseUrl}}/v1/sites/{{siteId}}/ev-charging-sessions/active",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "v1",
                 "sites",
                 "{{siteId}}",
@@ -1344,12 +1308,11 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/sites/{{siteId}}/assets/evs/{{evId}}/charging-sessions?month=2026-12-01T00:00:00.000Z",
+              "raw": "{{baseUrl}}/v1/sites/{{siteId}}/assets/evs/{{evId}}/charging-sessions?month=2026-12-01T00:00:00.000Z",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "v1",
                 "sites",
                 "{{siteId}}",
@@ -1376,12 +1339,11 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/sites/{{siteId}}/assets/evs/{{evId}}/charging-sessions/monthly-summaries",
+              "raw": "{{baseUrl}}/v1/sites/{{siteId}}/assets/evs/{{evId}}/charging-sessions/monthly-summaries",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "v1",
                 "sites",
                 "{{siteId}}",
@@ -1408,12 +1370,11 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/sites/{{siteId}}/whats-new/summary?currentAppVersion=1.0.0",
+              "raw": "{{baseUrl}}/v1/sites/{{siteId}}/whats-new/summary?currentAppVersion=1.0.0",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "v1",
                 "sites",
                 "{{siteId}}",
@@ -1437,12 +1398,11 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/sites/{{siteId}}/users/{{userId}}/whats-new/seen-status",
+              "raw": "{{baseUrl}}/v1/sites/{{siteId}}/users/{{userId}}/whats-new/seen-status",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "v1",
                 "sites",
                 "{{siteId}}",
@@ -1462,12 +1422,11 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/sites/{{siteId}}/onboardings/eligibility",
+              "raw": "{{baseUrl}}/v1/sites/{{siteId}}/onboardings/eligibility",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "v1",
                 "sites",
                 "{{siteId}}",
@@ -1485,12 +1444,11 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/sites/{{siteId}}/referral-overview",
+              "raw": "{{baseUrl}}/v1/sites/{{siteId}}/referral-overview",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "v1",
                 "sites",
                 "{{siteId}}",
@@ -1521,12 +1479,11 @@
               }
             },
             "url": {
-              "raw": "{{baseUrl}}/api/v1/referrals/share",
+              "raw": "{{baseUrl}}/v1/referrals/share",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "v1",
                 "referrals",
                 "share"
@@ -1542,12 +1499,11 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/setup-questionnaire/sites/{{siteId}}",
+              "raw": "{{baseUrl}}/v1/setup-questionnaire/sites/{{siteId}}",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "v1",
                 "setup-questionnaire",
                 "sites",
@@ -1564,12 +1520,11 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/setup-questionnaire/sites/{{siteId}}/segmentation",
+              "raw": "{{baseUrl}}/v1/setup-questionnaire/sites/{{siteId}}/segmentation",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "v1",
                 "setup-questionnaire",
                 "sites",
@@ -1593,12 +1548,11 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v2/systems/{{systemId}}/impact-overview",
+              "raw": "{{baseUrl}}/v2/systems/{{systemId}}/impact-overview",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "v2",
                 "systems",
                 "{{systemId}}",
@@ -1615,12 +1569,11 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v2/energy-trader?siteId={{siteId}}",
+              "raw": "{{baseUrl}}/v2/energy-trader?siteId={{siteId}}",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "v2",
                 "energy-trader"
               ],
@@ -1642,12 +1595,11 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/energy-trader-savings/{{siteId}}/month",
+              "raw": "{{baseUrl}}/v1/energy-trader-savings/{{siteId}}/month",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "v1",
                 "energy-trader-savings",
                 "{{siteId}}",
@@ -1664,12 +1616,11 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v3/heartbeat-prices?siteId={{siteId}}",
+              "raw": "{{baseUrl}}/v3/heartbeat-prices?siteId={{siteId}}",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "v3",
                 "heartbeat-prices"
               ],
@@ -1696,12 +1647,11 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/heartbeat-ai/optimizations?siteId={{siteId}}&from=2026-06-12T00:00:00.000Z&to=2026-06-12T23:59:59.999Z&view=historic",
+              "raw": "{{baseUrl}}/v1/heartbeat-ai/optimizations?siteId={{siteId}}&from=2026-06-12T00:00:00.000Z&to=2026-06-12T23:59:59.999Z&view=historic",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "v1",
                 "heartbeat-ai",
                 "optimizations"
@@ -1738,12 +1688,11 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/heartbeat-ai/optimizations?siteId={{siteId}}&from=2026-06-12T11:45:00.000Z&to=2026-06-12T12:00:00.999Z&view=live",
+              "raw": "{{baseUrl}}/v1/heartbeat-ai/optimizations?siteId={{siteId}}&from=2026-06-12T11:45:00.000Z&to=2026-06-12T12:00:00.999Z&view=live",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "v1",
                 "heartbeat-ai",
                 "optimizations"
@@ -1780,12 +1729,11 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v2/heartbeat-ai/summary?siteId={{siteId}}&resolution=1M",
+              "raw": "{{baseUrl}}/v2/heartbeat-ai/summary?siteId={{siteId}}&resolution=1M",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "v2",
                 "heartbeat-ai",
                 "summary"
@@ -1813,12 +1761,11 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/heartbeat-ai/self-sufficiency?siteId={{siteId}}&from=2026-08-01T00:00:00.000Z&to=2026-08-01T23:59:59.999Z",
+              "raw": "{{baseUrl}}/v1/heartbeat-ai/self-sufficiency?siteId={{siteId}}&from=2026-08-01T00:00:00.000Z&to=2026-08-01T23:59:59.999Z",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "v1",
                 "heartbeat-ai",
                 "self-sufficiency"
