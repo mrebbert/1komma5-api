@@ -129,7 +129,7 @@ Examples to try first:
 |----------------|---------------|--------------------------------------------------|
 | `baseUrl`      | Collection    | Pre-filled with `https://heartbeat-bff.1komma5grad.com/heartbeat` (BFF gateway, the route the SDK and vendor's web app use). The legacy direct host `https://heartbeat.1komma5grad.com` still answers identically if you need it. |
 | `identityUrl`  | Collection    | Pre-filled with `https://heartbeat-bff.1komma5grad.com/customer-identity`. Legacy direct equivalent: `https://customer-identity.1komma5grad.com`. |
-| `bffUrl`       | Collection    | Pre-filled with `https://heartbeat-bff.1komma5grad.com/bff`. Used by the two BFF-exclusive endpoints (`active-features`, `price-guarantee`) whose paths differ from the legacy direct hosts. |
+| `bffUrl`       | Collection    | Pre-filled with `https://heartbeat-bff.1komma5grad.com` (host only; the BFF exposes `active-features` and `price-guarantee` directly at `/v1/...`, without the `/heartbeat` or `/customer-identity` prefix). |
 | `authUrl`      | Collection    | `https://auth.1komma5grad.com`. Fixed.           |
 | `clientId`     | Collection    | Pre-filled with the public Auth0 `client_id` of the 1KOMMA5° mobile app. |
 | `accessToken`  | Current value | Paste manually or let *Auth → Refresh token* set it. |
