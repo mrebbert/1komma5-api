@@ -1087,8 +1087,16 @@ def _fmt_kw(w: float | None) -> str:
     return f"{w / 1000:.3f} kW" if w is not None else "—"
 
 
-def _fmt_eur(amount: float | None, currency: str | None = "EUR") -> str:
-    return f"{amount:.2f} {currency or 'EUR'}" if amount is not None else "—"
+def _fmt_money(amount: float | None, currency: str | None) -> str:
+    if amount is None:
+        return "—"
+    return f"{amount:.2f} {currency or ''}".rstrip()
+
+
+def _fmt_price_per_kwh(amount: float | None, currency: str | None) -> str:
+    if amount is None:
+        return "—"
+    return f"{amount:.4f} {currency or ''}/kWh".strip()
 
 
 def _fmt_soc(soc: float | None) -> str:
@@ -1146,7 +1154,7 @@ def cmd_ev_sessions_month(args: argparse.Namespace) -> None:
     print(f"Month: {result.month or '—'}")
     print(
         f"Total: {_fmt_kwh(result.total_energy_delivered_wh)}  "
-        f"cost {_fmt_eur(result.total_cost_eur, result.cost_currency)}"
+        f"cost {_fmt_money(result.total_cost, result.cost_currency)}"
     )
     if not result.sessions:
         print()
@@ -1160,7 +1168,7 @@ def cmd_ev_sessions_month(args: argparse.Namespace) -> None:
         print(f"    Ended:     {s.ended_at or '—'}")
         print(
             f"    Energy:    {_fmt_kwh(s.energy_delivered_wh)}  "
-            f"cost {_fmt_eur(s.total_cost_eur, s.cost_currency)}"
+            f"cost {_fmt_money(s.total_cost, s.cost_currency)}"
         )
         print(
             f"    Sources:   pv {_fmt_kwh(s.energy_from_pv_wh)}  "
@@ -1168,13 +1176,11 @@ def cmd_ev_sessions_month(args: argparse.Namespace) -> None:
             f"battery {_fmt_kwh(s.energy_from_battery_wh)}"
         )
         print(
-            f"    Prices:    grid {s.average_grid_price_eur_per_kwh:.4f} EUR/kWh"
-            if s.average_grid_price_eur_per_kwh is not None
-            else "    Prices:    grid —"
+            f"    Prices:    grid {_fmt_price_per_kwh(s.average_grid_price_per_kwh, s.cost_currency)}"
         )
-        if s.average_price_eur_per_kwh is not None:
+        if s.average_price_per_kwh is not None:
             print(
-                f"               effective {s.average_price_eur_per_kwh:.4f} EUR/kWh"
+                f"               effective {_fmt_price_per_kwh(s.average_price_per_kwh, s.cost_currency)}"
             )
         print(
             f"    SoC:       {_fmt_soc(s.start_soc)} → {_fmt_soc(s.end_soc)}  "
@@ -1198,7 +1204,7 @@ def cmd_ev_summaries(args: argparse.Namespace) -> None:
     for m in history.monthly_summaries:
         print(
             f"  {m.month or '—':<26}  {_fmt_kwh(m.energy_delivered_wh):>11}  "
-            f"{_fmt_eur(m.total_cost_eur, m.cost_currency):>12}"
+            f"{_fmt_money(m.total_cost, m.cost_currency):>12}"
         )
 
 

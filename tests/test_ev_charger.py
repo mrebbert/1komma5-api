@@ -523,9 +523,8 @@ class TestGetChargingSessionsForMonth:
             assert result.sessions[0].energy_delivered_wh == pytest.approx(15000.0)
             assert result.sessions[0].start_soc == pytest.approx(60.0)
             assert result.sessions[0].energy_from_pv_wh == pytest.approx(4500.0)
-            assert result.sessions[0].average_price_eur_per_kwh == pytest.approx(
-                0.16
-            )
+            assert result.sessions[0].average_price_per_kwh == pytest.approx(0.16)
+            assert result.sessions[0].cost_currency == "EUR"
             await charger._client.close()
 
     async def test_accepts_string_passthrough(self) -> None:
@@ -539,7 +538,7 @@ class TestGetChargingSessionsForMonth:
             charger = _make_charger()
             result = await charger.get_charging_sessions_for_month(iso)
             assert result.total_energy_delivered_wh == pytest.approx(16000.0)
-            assert result.total_cost_eur == pytest.approx(2.55)
+            assert result.total_cost == pytest.approx(2.55)
             assert result.cost_currency == "EUR"
             await charger._client.close()
 
@@ -581,9 +580,7 @@ class TestGetMonthlySummaries:
             assert history.monthly_summaries[
                 0
             ].energy_delivered_wh == pytest.approx(60000.0)
-            assert history.monthly_summaries[0].total_cost_eur == pytest.approx(
-                15.0
-            )
+            assert history.monthly_summaries[0].total_cost == pytest.approx(15.0)
             await charger._client.close()
 
     async def test_raises_on_server_error(self) -> None:

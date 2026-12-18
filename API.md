@@ -1407,7 +1407,7 @@ curl -s -H "Authorization: Bearer $BEARER_TOKEN" \
 
 **Notes**
 
-- `summary.totalCost.amount` is a **string** (not a float) to preserve exact decimal precision; the SDK parses it to float EUR.
+- `summary.totalCost.amount` is a **string** (not a float) to preserve exact decimal precision; the SDK parses it to a float and exposes the backend's currency alongside as `cost_currency` (observed `"EUR"` on DE accounts; other countries use their local currency and the SDK does not convert).
 - `cost.averageGridPrice` reflects what the energy would have cost at the live grid tariff; `cost.averagePrice` reflects what was actually paid after PV / battery contribution.
 - `soc.*Percent` fields are integer `[0, 100]` here.
 - `dataQualityIssues` is a free-form backend diagnostic list (e.g. `"pv_direct_out_of_range"`, `"ev_telemetry:missing ev - <uuid> single resolution telemetry"`); surfaced verbatim by the SDK.
