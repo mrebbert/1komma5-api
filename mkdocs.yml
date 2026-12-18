@@ -69,6 +69,7 @@ nav:
   - CLI reference: cli.md
   - API reference: api.md
   - §14a EnWG grid-fee bundle: enwg14a.md
+  - Postman collection: postman.md
   - FAQ: faq.md
   - Development: development.md
 
