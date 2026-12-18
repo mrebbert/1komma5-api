@@ -19,38 +19,74 @@ from onekommafive.cli import _client, _get_system, _kwh, _pct, _w, main
 class TestClientHelper:
     def test_exits_when_username_missing(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.delenv("ONEKOMMAFIVE_USERNAME", raising=False)
-        monkeypatch.setenv("ONEKOMMAFIVE_PASSWORD", "p")
+        monkeypatch.setenv("ONEKOMMAFIVE_REFRESH_TOKEN", "rt")
         with pytest.raises(SystemExit, match="ONEKOMMAFIVE_USERNAME"):
             _client()
 
-    def test_exits_when_password_missing(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    def test_exits_when_no_auth_source_at_all(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path
+    ) -> None:
         monkeypatch.setenv("ONEKOMMAFIVE_USERNAME", "u@example.com")
+        monkeypatch.delenv("ONEKOMMAFIVE_REFRESH_TOKEN", raising=False)
         monkeypatch.delenv("ONEKOMMAFIVE_PASSWORD", raising=False)
-        with pytest.raises(SystemExit, match="ONEKOMMAFIVE_PASSWORD"):
+        monkeypatch.setattr("onekommafive.cli._CLI_TOKEN_CACHE", tmp_path / "missing.json")
+        with pytest.raises(SystemExit, match="no refresh token available"):
             _client()
 
-    def test_returns_client_with_cache_by_default(
+    def test_refresh_token_env_builds_refresh_only_client(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         monkeypatch.setenv("ONEKOMMAFIVE_USERNAME", "u@example.com")
-        monkeypatch.setenv("ONEKOMMAFIVE_PASSWORD", "p")
+        monkeypatch.setenv("ONEKOMMAFIVE_REFRESH_TOKEN", "rt-env")
         monkeypatch.delenv("ONEKOMMAFIVE_NO_CACHE", raising=False)
+        with patch("onekommafive.cli.Client") as ctor:
+            ctor.from_refresh_token.return_value = MagicMock()
+            _client()
+            ctor.from_refresh_token.assert_called_once()
+            args, kwargs = ctor.from_refresh_token.call_args
+            assert args == ("u@example.com", "rt-env")
+            assert kwargs["token_cache"] is not None
+
+    def test_cache_refresh_token_is_used_when_env_absent(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path
+    ) -> None:
+        cache_file = tmp_path / "cli_token.json"
+        cache_file.write_text('{"refresh_token": "rt-from-cache"}')
+        monkeypatch.setenv("ONEKOMMAFIVE_USERNAME", "u@example.com")
+        monkeypatch.delenv("ONEKOMMAFIVE_REFRESH_TOKEN", raising=False)
+        monkeypatch.delenv("ONEKOMMAFIVE_NO_CACHE", raising=False)
+        monkeypatch.setattr("onekommafive.cli._CLI_TOKEN_CACHE", cache_file)
+        with patch("onekommafive.cli.Client") as ctor:
+            ctor.from_refresh_token.return_value = MagicMock()
+            _client()
+            args, _ = ctor.from_refresh_token.call_args
+            assert args == ("u@example.com", "rt-from-cache")
+
+    def test_password_is_used_only_when_no_refresh_token_available(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path
+    ) -> None:
+        monkeypatch.setenv("ONEKOMMAFIVE_USERNAME", "u@example.com")
+        monkeypatch.setenv("ONEKOMMAFIVE_PASSWORD", "legacy")
+        monkeypatch.delenv("ONEKOMMAFIVE_REFRESH_TOKEN", raising=False)
+        monkeypatch.setattr("onekommafive.cli._CLI_TOKEN_CACHE", tmp_path / "missing.json")
         with patch("onekommafive.cli.Client") as ctor:
             ctor.return_value = MagicMock()
             _client()
-            _, kwargs = ctor.call_args
+            ctor.assert_called_once()
+            args, kwargs = ctor.call_args
+            assert args == ("u@example.com", "legacy")
             assert kwargs["token_cache"] is not None
 
     def test_no_cache_env_disables_token_cache(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         monkeypatch.setenv("ONEKOMMAFIVE_USERNAME", "u@example.com")
-        monkeypatch.setenv("ONEKOMMAFIVE_PASSWORD", "p")
+        monkeypatch.setenv("ONEKOMMAFIVE_REFRESH_TOKEN", "rt-env")
         monkeypatch.setenv("ONEKOMMAFIVE_NO_CACHE", "1")
         with patch("onekommafive.cli.Client") as ctor:
-            ctor.return_value = MagicMock()
+            ctor.from_refresh_token.return_value = MagicMock()
             _client()
-            _, kwargs = ctor.call_args
+            _, kwargs = ctor.from_refresh_token.call_args
             assert kwargs["token_cache"] is None
 
 

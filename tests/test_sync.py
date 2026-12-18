@@ -43,6 +43,17 @@ def test_client_context_manager_lifecycle() -> None:
         assert client2 is not None
 
 
+def test_from_refresh_token_builds_refresh_only_sync_client() -> None:
+    """The sync facade's refresh-only constructor must forward to the async layer."""
+    with Client.from_refresh_token("user@example.com", "rt-value") as client:
+        assert isinstance(client, Client)
+        # The async layer stamps the provided refresh token and marks the
+        # cache as already handled so the first get_token() refresh cycle
+        # does not overwrite it from a stale on-disk cache.
+        assert client._async._token_set["refresh_token"] == "rt-value"
+        assert client._async._cache_loaded is True
+
+
 def test_systems_get_systems_delegates_to_async_layer() -> None:
     with aioresponses() as m:
         m.get(

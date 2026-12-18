@@ -38,14 +38,21 @@ Usage:
     python cli.py ems
     python cli.py set-ems auto|manual
 
-Credentials are read from the environment:
-    ONEKOMMAFIVE_USERNAME
-    ONEKOMMAFIVE_PASSWORD
+Credentials are read from the environment, in this order:
+    1. ONEKOMMAFIVE_REFRESH_TOKEN + ONEKOMMAFIVE_USERNAME  (preferred)
+    2. Refresh token read from the on-disk token cache (seeded by an
+       earlier ``onekommafive-login`` run)
+    3. ONEKOMMAFIVE_USERNAME + ONEKOMMAFIVE_PASSWORD        (legacy)
+
+The vendor added a Cloudflare Turnstile captcha to the login page in
+2026-12, so a plain password login hits ``AuthenticationError``. The
+first two options reach the API; the third stays available for
+accounts that still have a working legacy flow.
 
 An optional ONEKOMMAFIVE_SYSTEM env var selects a system by ID;
 otherwise the first system is used.
 
-After the first login the OAuth2 token set is cached in
+The OAuth2 token set is cached in
 ~/.cache/onekommafive/cli_token.json (chmod 600) so subsequent CLI
 invocations skip the login round-trip until the JWT expires (~1h).
 Set ONEKOMMAFIVE_NO_CACHE=1 to disable, or delete the file to force a
@@ -57,6 +64,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import datetime
+import json
 import os
 import sys
 from pathlib import Path
@@ -72,13 +80,44 @@ from onekommafive.sync import Client, EVCharger, System, Systems
 _CLI_TOKEN_CACHE = Path.home() / ".cache" / "onekommafive" / "cli_token.json"
 
 
+def _refresh_token_from_cache(cache: Path | None) -> str | None:
+    """Return the refresh_token stored in the on-disk cache, or None."""
+    if cache is None or not cache.exists():
+        return None
+    try:
+        data = json.loads(cache.read_text())
+    except (OSError, json.JSONDecodeError):
+        return None
+    rt = data.get("refresh_token")
+    return rt if isinstance(rt, str) and rt else None
+
+
 def _client() -> Client:
     username = os.environ.get("ONEKOMMAFIVE_USERNAME")
-    password = os.environ.get("ONEKOMMAFIVE_PASSWORD")
-    if not username or not password:
-        sys.exit("Error: set ONEKOMMAFIVE_USERNAME and ONEKOMMAFIVE_PASSWORD")
+    if not username:
+        sys.exit("Error: set ONEKOMMAFIVE_USERNAME")
     cache = None if os.environ.get("ONEKOMMAFIVE_NO_CACHE") else _CLI_TOKEN_CACHE
-    return Client(username, password, token_cache=cache)
+
+    # 1) Env-passed refresh token wins.
+    env_refresh = os.environ.get("ONEKOMMAFIVE_REFRESH_TOKEN")
+    if env_refresh:
+        return Client.from_refresh_token(username, env_refresh, token_cache=cache)
+
+    # 2) Cache carries a refresh token from an earlier onekommafive-login.
+    cached_refresh = _refresh_token_from_cache(cache)
+    if cached_refresh:
+        return Client.from_refresh_token(username, cached_refresh, token_cache=cache)
+
+    # 3) Legacy password flow — kept for accounts that still have one.
+    password = os.environ.get("ONEKOMMAFIVE_PASSWORD")
+    if password:
+        return Client(username, password, token_cache=cache)
+
+    sys.exit(
+        "Error: no refresh token available. Run `onekommafive-login` once "
+        "or set ONEKOMMAFIVE_REFRESH_TOKEN. See the README section "
+        "'Captcha on the login page' for the full flow."
+    )
 
 
 def _get_system() -> System:

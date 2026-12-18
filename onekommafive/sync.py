@@ -144,6 +144,39 @@ class Client:
         self._closed = False
         Client._live.add(self)
 
+    @classmethod
+    def from_refresh_token(
+        cls,
+        username: str,
+        refresh_token: str,
+        *,
+        session: aiohttp.ClientSession | None = None,
+        token_cache: Path | str | None = None,
+        gateway: _client_module.Gateway | None = None,
+    ) -> Self:
+        """Build a refresh-only sync client from a refresh token.
+
+        Sync counterpart to :meth:`onekommafive.Client.from_refresh_token`.
+        Use this when the vendor's captcha blocks the password flow;
+        capture a refresh token through ``onekommafive-login`` (or one
+        of the standalone binaries in the ``mrebbert/1komma5-ha``
+        releases) and hand it in once. An explicit token always wins
+        over the ``token_cache`` file, so a reauth cycle after a
+        server-side revocation replaces the stale value cleanly.
+        """
+        self = cls.__new__(cls)
+        self._runner = _LoopRunner()
+        self._async = _client_module.Client.from_refresh_token(
+            username,
+            refresh_token,
+            session=session,
+            token_cache=token_cache,
+            gateway=gateway,
+        )
+        self._closed = False
+        Client._live.add(self)
+        return self
+
     def __enter__(self) -> Self:
         return self
 
