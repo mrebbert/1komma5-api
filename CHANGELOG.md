@@ -454,7 +454,12 @@ package; CI, docs and tests only. Safe to upgrade.
 - Python 3.13+ required. For Python 3.11/3.12 compatibility, pin
   `onekommafive<1.0`.
 
-[Unreleased]: https://github.com/mrebbert/1komma5-api/compare/v1.1.10...HEAD
+[Unreleased]: https://github.com/mrebbert/1komma5-api/compare/v1.7.0...HEAD
+[1.7.0]: https://github.com/mrebbert/1komma5-api/compare/v1.6.2...v1.7.0
+[1.6.2]: https://github.com/mrebbert/1komma5-api/compare/v1.6.1...v1.6.2
+[1.6.1]: https://github.com/mrebbert/1komma5-api/compare/v1.6.0...v1.6.1
+[1.6.0]: https://github.com/mrebbert/1komma5-api/compare/v1.5.0...v1.6.0
+[1.5.0]: https://github.com/mrebbert/1komma5-api/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/mrebbert/1komma5-api/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/mrebbert/1komma5-api/compare/v1.2.4...v1.3.0
 [1.2.4]: https://github.com/mrebbert/1komma5-api/compare/v1.2.3...v1.2.4
