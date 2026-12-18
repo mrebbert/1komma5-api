@@ -117,25 +117,29 @@ See the dedicated primer in [§14a EnWG grid-fee bundle](enwg14a.md).
 ## `/ev-charging-sessions/active` returns `{"sessions": []}` even while my EV is charging
 
 The endpoint only tracks **vendor-orchestrated** charging sessions, not
-raw wallbox power flow. Two fields on the EV asset gate what you see:
+raw wallbox power flow. One field on the EV asset gates whether the
+endpoint returns data at all:
 
-- `connectionStatus.status` — anything but a concrete status (observed:
-  `UNKNOWN`) means the backend has no live link to the vehicle itself.
-- `dataSource` — `USER_INPUT` means the user types the state-of-charge
-  manually; the backend has no OEM telemetry (VW WeConnect, Tesla API,
-  etc.) to correlate against.
+- `evChargingSessionsSupported: bool` — set to `true` by the backend
+  only when the vehicle is paired through an OEM gateway (VW WeConnect,
+  Tesla via SMARTCAR, etc.) that produces session telemetry.
 
-If **both** are set to the "no live link" variant, the Heartbeat
-dashboard still shows the wallbox power
+On accounts without such a gateway the field is absent or `false` and
+every session endpoint stays empty, even while the wallbox draws real
+power. The dashboard still shows the wallbox power
 (`liveHeroView.evChargersAggregated.power`) because that comes straight
 from the hardware, but there is no *session* for the backend to attach
-start, target SoC, departure time and progress to. `active` therefore
-stays empty. Verified live on 2026-10-14: 1.9 kW on
-`evChargersAggregated.power`, `/ev-charging-sessions/active` returned
-`{"sessions": []}` the whole time.
+start, target SoC, departure time and progress to. Verified live on
+2026-10-14: 1.9 kW on `evChargersAggregated.power`,
+`/ev-charging-sessions/active` returned `{"sessions": []}` the whole
+time. The populated shape was later confirmed on a SMARTCAR-gateway
+account (Issue #91, 2026-12-18).
 
-To see a populated response, the account needs an OEM-integrated EV
-with `connectionStatus != UNKNOWN` and `dataSource != USER_INPUT`. Until
-then, the endpoint is intentionally not wrapped by the SDK, and
-`liveHeroView.evChargersAggregated.power` from
-`System.get_live_overview()` is the right field to read live EV power.
+To see a populated response, the account needs an OEM-integrated
+vehicle whose profile reports `evChargingSessionsSupported: true`.
+Since v1.8 the SDK wraps the three session endpoints as
+`System.get_active_ev_charging_sessions()`,
+`EVCharger.get_charging_sessions_for_month(month)` and
+`EVCharger.get_monthly_summaries()`. For accounts without the gateway,
+read live EV power from `liveHeroView.evChargersAggregated.power` via
+`System.get_live_overview()` instead.

@@ -327,6 +327,219 @@ def make_ev_data(
     return data
 
 
+def make_smartcar_ev_data(ev_id: str = FAKE_EV_ID) -> dict:
+    """Return an EV profile response matching the SMARTCAR-gateway shape.
+
+    Flat ``capacity.unit: kWh``, flat ``minChargeCurrentA`` / ``maxChargeCurrentA``
+    integers (no nested ``minChargingCurrent`` block), the five session-related
+    vehicle-level fields (``latestSoc``, ``latestSocTimestamp``, ``dataSource``,
+    ``gatewayId``, ``evChargingSessionsSupported``) plus SMARTCAR-exclusive
+    ``year``, ``firmware``, ``phasesSupported``. Shape derived from a
+    SMARTCAR-gateway capture, Issue #91 2026-12-18.
+    """
+    return {
+        "id": ev_id,
+        "type": "EV",
+        "empType": "1K5",
+        "name": "ACME Model X",
+        "connectionStatus": {"status": "CONNECTED"},
+        "manufacturer": "ACME",
+        "model": "Model X",
+        "firmware": "-",
+        "network": {},
+        "gatewayId": "SMARTCAR:11111111-2222-3333-4444-555555555555",
+        "capacity": {"value": 80, "unit": "kWh"},
+        "chargingMode": "QUICK_CHARGE",
+        "year": 2020,
+        "departureTime": "11:00",
+        "targetSoc": 0.8,
+        "dataSource": "AUTOMATED",
+        "minChargeCurrentA": 5,
+        "maxChargeCurrentA": 16,
+        "phasesSupported": [1, 3],
+        "chargerId": FAKE_CHARGER_ID,
+        "latestSoc": 0.7,
+        "latestSocTimestamp": "2026-06-15T12:00:00Z",
+        "evChargingSessionsSupported": True,
+    }
+
+
+def make_active_charging_session_data(ev_id: str = FAKE_EV_ID) -> dict:
+    """Return a site-active-sessions response body with a single session.
+
+    Shape derived from a SMARTCAR-gateway capture, Issue #91 2026-12-18.
+    Synthetic values: SoC 70%, 11 kW on grid, QUICK_CHARGE, projected to
+    reach 100% at 18:00.
+    """
+    return {
+        "sessions": [
+            {
+                "sessionId": f"{FAKE_CHARGER_ID}:unknown",
+                "updatedAt": "2026-06-15T12:05:00.000Z",
+                "ev": {"id": ev_id, "displayName": "ACME Model X"},
+                "evCharger": {
+                    "id": FAKE_CHARGER_ID,
+                    "displayName": "Example Wallbox",
+                },
+                "chargingMode": "QUICK_CHARGE",
+                "phase": {
+                    "plugState": "PLUGGED_IN",
+                    "chargingState": "CHARGING",
+                    "powerSource": "GRID",
+                },
+                "soc": {"currentPercent": 70, "currentPercentSource": "MEASURED"},
+                "metrics": {
+                    "power": {"value": 11.0, "unit": "kW"},
+                    "energyDelivered": {"value": 0, "unit": "kWh"},
+                    "durationMinutes": 0,
+                },
+                "plan": None,
+                "estimatedReach": {
+                    "targetSocPercent": 100,
+                    "reachAt": "2026-06-15T18:00:00.000Z",
+                },
+            }
+        ]
+    }
+
+
+def make_sessions_for_month_data(ev_id: str = FAKE_EV_ID) -> dict:
+    """Return a per-month sessions response body with two completed sessions.
+
+    Shape derived from a SMARTCAR-gateway capture, Issue #91 2026-12-18;
+    synthetic values pick a June month and plausible round numbers.
+    """
+    return {
+        "ev": {"id": ev_id, "displayName": "ACME Model X"},
+        "month": "2026-06-01T00:00:00+02:00",
+        "summary": {
+            "energyDelivered": {"value": 16.0, "unit": "kWh"},
+            "totalCost": {"amount": "2.55", "currency": "EUR"},
+        },
+        "sessions": [
+            {
+                "sessionId": "session-1",
+                "status": "COMPLETED",
+                "startedAt": "2026-06-15T12:00:00Z",
+                "endedAt": "2026-06-15T18:00:00Z",
+                "summary": {
+                    "energyDelivered": {"value": 15.0, "unit": "kWh"},
+                    "totalCost": {"amount": "2.50", "currency": "EUR"},
+                },
+                "evCharger": {
+                    "id": FAKE_CHARGER_ID,
+                    "displayName": "Example Wallbox",
+                },
+                "energy": {
+                    "fromPv": {"value": 4.5, "unit": "kWh"},
+                    "fromGrid": {"value": 9.0, "unit": "kWh"},
+                    "fromBattery": {"value": 1.5, "unit": "kWh"},
+                },
+                "cost": {
+                    "averageGridPrice": {
+                        "price": {"amount": "0.26", "currency": "EUR"},
+                        "unit": "kWh",
+                    },
+                    "averagePrice": {
+                        "price": {"amount": "0.16", "currency": "EUR"},
+                        "unit": "kWh",
+                    },
+                },
+                "soc": {
+                    "startPercent": 60,
+                    "startPercentSource": "MEASURED",
+                    "endPercent": 75,
+                    "endPercentSource": "MEASURED",
+                    "deltaPercent": 15,
+                    "deltaPercentSource": "CALCULATED",
+                },
+                "assignedEvOnboardingType": "AUTOMATED",
+                "ratedCapacity": {"value": 80, "unit": "kWh"},
+                "dataQualityIssues": ["pv_direct_out_of_range"],
+            },
+            {
+                "sessionId": "session-2",
+                "status": "COMPLETED",
+                "startedAt": "2026-06-10T10:00:00Z",
+                "endedAt": "2026-06-10T14:00:00Z",
+                "summary": {
+                    "energyDelivered": {"value": 1.0, "unit": "kWh"},
+                    "totalCost": {"amount": "0.05", "currency": "EUR"},
+                },
+                "evCharger": {
+                    "id": FAKE_CHARGER_ID,
+                    "displayName": "Example Wallbox",
+                },
+                "energy": {
+                    "fromPv": {"value": 1.0, "unit": "kWh"},
+                    "fromGrid": {"value": 0.0, "unit": "kWh"},
+                    "fromBattery": {"value": 0.0, "unit": "kWh"},
+                },
+                "cost": {
+                    "averageGridPrice": {
+                        "price": {"amount": "0.33", "currency": "EUR"},
+                        "unit": "kWh",
+                    },
+                    "averagePrice": {
+                        "price": {"amount": "0.03", "currency": "EUR"},
+                        "unit": "kWh",
+                    },
+                },
+                "soc": {
+                    "startPercent": 65,
+                    "startPercentSource": "MEASURED",
+                    "endPercent": 65,
+                    "endPercentSource": "MEASURED",
+                    "deltaPercent": 0,
+                    "deltaPercentSource": "CALCULATED",
+                },
+                "assignedEvOnboardingType": "AUTOMATED",
+                "ratedCapacity": {"value": 80, "unit": "kWh"},
+                "dataQualityIssues": [],
+            },
+        ],
+    }
+
+
+def make_monthly_summaries_data(ev_id: str = FAKE_EV_ID) -> dict:
+    """Return a monthly-summaries response body with a single year, three months.
+
+    Synthetic round values; shape mirrors a SMARTCAR-gateway capture
+    (Issue #91 2026-12-18).
+    """
+    return {
+        "ev": {"id": ev_id, "displayName": "ACME Model X"},
+        "years": [
+            {
+                "year": "2026-01-01T00:00:00+01:00",
+                "months": [
+                    {
+                        "month": "2026-06-01T00:00:00+02:00",
+                        "summary": {
+                            "energyDelivered": {"value": 60.0, "unit": "kWh"},
+                            "totalCost": {"amount": "15.00", "currency": "EUR"},
+                        },
+                    },
+                    {
+                        "month": "2026-05-01T00:00:00+02:00",
+                        "summary": {
+                            "energyDelivered": {"value": 100.0, "unit": "kWh"},
+                            "totalCost": {"amount": "20.00", "currency": "EUR"},
+                        },
+                    },
+                    {
+                        "month": "2026-04-01T00:00:00+02:00",
+                        "summary": {
+                            "energyDelivered": {"value": 40.0, "unit": "kWh"},
+                            "totalCost": {"amount": "5.00", "currency": "EUR"},
+                        },
+                    },
+                ],
+            }
+        ],
+    }
+
+
 def make_live_overview_data() -> dict:
     """Return a live-overview response payload matching the actual v3 API shape.
 

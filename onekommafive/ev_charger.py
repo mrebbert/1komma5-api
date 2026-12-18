@@ -2,9 +2,14 @@
 
 from __future__ import annotations
 
+import datetime
 from typing import TYPE_CHECKING, Any
 
-from .models import ChargingMode
+from .models import (
+    ChargingMode,
+    ChargingSessionsForMonth,
+    EvChargingHistory,
+)
 
 if TYPE_CHECKING:
     from .client import Client
@@ -65,9 +70,101 @@ class EVCharger:
         return value
 
     def min_charging_current_a(self) -> float | None:
-        """Return the minimum charging current in A, or ``None``."""
+        """Return the minimum charging current in A, or ``None``.
+
+        GridX-backed accounts ship this as ``minChargingCurrent: {value, unit}``.
+        SMARTCAR-backed accounts ship a flat ``minChargeCurrentA`` integer.
+        The reader accepts either form so callers see a consistent value.
+        """
         node = self._data.get("minChargingCurrent")
-        return float(node["value"]) if node else None
+        if node and node.get("value") is not None:
+            return float(node["value"])
+        val = self._data.get("minChargeCurrentA")
+        return float(val) if val is not None else None
+
+    def max_charging_current_a(self) -> float | None:
+        """Return the maximum charging current in A, or ``None``.
+
+        Only surfaced by SMARTCAR-backed vehicle profiles (flat
+        ``maxChargeCurrentA`` integer). ``None`` on GridX.
+        """
+        val = self._data.get("maxChargeCurrentA")
+        return float(val) if val is not None else None
+
+    def phases_supported(self) -> list[int]:
+        """Return the AC phases the vehicle can charge on, e.g. ``[1, 3]``.
+
+        Only surfaced by SMARTCAR-backed vehicle profiles; ``[]`` on GridX.
+        """
+        return list(self._data.get("phasesSupported") or [])
+
+    def model_year(self) -> int | None:
+        """Return the vehicle's model year, or ``None``."""
+        val = self._data.get("year")
+        return int(val) if val is not None else None
+
+    def firmware(self) -> str | None:
+        """Return the vehicle firmware string (often ``"-"``), or ``None``."""
+        return self._data.get("firmware")
+
+    def data_source(self) -> str | None:
+        """Return the SoC data-source flag, or ``None``.
+
+        **Observed values:** ``"AUTOMATED"`` (gateway reads live SoC),
+        ``"USER_INPUT"`` (user types current SoC into the app). The set
+        is open; the SDK returns whichever string the backend sends.
+        """
+        return self._data.get("dataSource")
+
+    def gateway_id(self) -> str | None:
+        """Return the raw vehicle gateway identifier, or ``None``.
+
+        The backend returns a composite string: the prefix before ``":"``
+        names the gateway kind, the suffix is its id.
+
+        **Observed prefixes:** ``"SMARTCAR"``, ``"GRIDX"``. Other gateway
+        kinds (e.g. Enphase) may use their own prefix; the SDK returns the
+        full composite string unchanged so callers can match the prefix
+        themselves.
+        """
+        return self._data.get("gatewayId")
+
+    def emp_type(self) -> str | None:
+        """Return the site-level EMP (energy management platform) type.
+
+        **Observed values:** ``"GRIDX"``, ``"1K5"``. The set is open;
+        the SDK returns the raw string. Orthogonal to :meth:`gateway_id`,
+        which identifies the vehicle gateway on the same site.
+        """
+        return self._data.get("empType")
+
+    def latest_soc(self) -> float | None:
+        """Return the vehicle-reported live SoC as a percentage (0–100).
+
+        Set by the vehicle gateway (SMARTCAR, …) when it can read the car's
+        real SoC; ``None`` when the account has no automated gateway or the
+        reading has not yet landed.
+
+        Distinct from :meth:`current_soc`, which returns the manually entered
+        ``manualSoc`` used by SMART_CHARGE planning.
+        """
+        val = self._data.get("latestSoc")
+        return float(val * 100) if val is not None else None
+
+    def latest_soc_timestamp(self) -> str | None:
+        """Return the ISO-8601 timestamp of the :meth:`latest_soc` reading."""
+        return self._data.get("latestSocTimestamp")
+
+    def ev_charging_sessions_supported(self) -> bool:
+        """Return ``True`` when the backend records charging sessions for this vehicle.
+
+        Gates the three session endpoints
+        (:meth:`~onekommafive.System.get_active_ev_charging_sessions`,
+        :meth:`get_charging_sessions_for_month`, :meth:`get_monthly_summaries`):
+        when ``False`` the endpoints return empty lists. Observed ``True`` on
+        SMARTCAR-backed accounts, absent/``False`` on GridX.
+        """
+        return bool(self._data.get("evChargingSessionsSupported"))
 
     def safety_range_km(self) -> float | None:
         """Return the safety range buffer in km, or ``None``.
@@ -298,6 +395,76 @@ class EVCharger:
             error_label="Failed to assign charger",
         )
         self._data["chargerId"] = charger_id
+
+    # ------------------------------------------------------------------
+    # Historical charging sessions
+    # ------------------------------------------------------------------
+
+    def _sessions_url(self, *parts: str) -> str:
+        """Return the charging-sessions endpoint URL for this vehicle."""
+        return self._client.heartbeat_url(
+            "v1",
+            "sites",
+            self._system.id(),
+            "assets",
+            "evs",
+            self.id(),
+            "charging-sessions",
+            *parts,
+        )
+
+    async def get_charging_sessions_for_month(
+        self,
+        month: datetime.date | datetime.datetime | str,
+    ) -> ChargingSessionsForMonth:
+        """Retrieve all completed charging sessions for a calendar month.
+
+        ``GET /api/v1/sites/{sid}/assets/evs/{ev_id}/charging-sessions?month=<iso>``
+
+        The API requires a full ISO-8601 datetime for the ``month`` query
+        parameter; a plain ``YYYY-MM-DD`` is rejected with HTTP 400. Passing
+        a :class:`datetime.date` formats to ``YYYY-MM-01T00:00:00Z``; a
+        :class:`datetime.datetime` is sent via :meth:`~datetime.datetime.isoformat`;
+        an already-formatted string is passed through unchanged.
+
+        Returns an empty :attr:`~onekommafive.models.ChargingSessionsForMonth.sessions`
+        list when :meth:`ev_charging_sessions_supported` is ``False``.
+
+        Raises:
+            RequestError: If the server returns a non-200 response.
+        """
+        if isinstance(month, datetime.datetime):
+            iso = month.isoformat()
+        elif isinstance(month, datetime.date):
+            iso = f"{month.year:04d}-{month.month:02d}-01T00:00:00Z"
+        else:
+            iso = month
+        data = await self._client._request(
+            "GET",
+            self._sessions_url(),
+            params={"month": iso},
+            error_label="Failed to get charging sessions for month",
+        )
+        return ChargingSessionsForMonth.from_dict(data)
+
+    async def get_monthly_summaries(self) -> EvChargingHistory:
+        """Retrieve per-month charging totals for this vehicle across all years.
+
+        ``GET /api/v1/sites/{sid}/assets/evs/{ev_id}/charging-sessions/monthly-summaries``
+
+        Returns an empty
+        :attr:`~onekommafive.models.EvChargingHistory.monthly_summaries`
+        list when :meth:`ev_charging_sessions_supported` is ``False``.
+
+        Raises:
+            RequestError: If the server returns a non-200 response.
+        """
+        data = await self._client._request(
+            "GET",
+            self._sessions_url("monthly-summaries"),
+            error_label="Failed to get monthly charging summaries",
+        )
+        return EvChargingHistory.from_dict(data)
 
     def __repr__(self) -> str:
         return f"EVCharger(id={self.id()!r}, name={self.name()!r}, mode={self.charging_mode().value!r})"

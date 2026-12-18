@@ -6,6 +6,7 @@ import datetime
 from typing import TYPE_CHECKING, Any
 
 from .models import (
+    ActiveChargingSession,
     ChargingMode,
     ComparisonPrice,
     Customer,
@@ -230,6 +231,29 @@ class System:
             error_label="Failed to get EV chargers",
         )
         return [EVCharger(self._client, self, ev) for ev in data]
+
+    async def get_active_ev_charging_sessions(self) -> list[ActiveChargingSession]:
+        """Retrieve all currently-running EV charging sessions on this site.
+
+        ``GET /api/v1/sites/{id}/ev-charging-sessions/active``
+
+        Site-scoped: the response contains one entry per vehicle currently
+        plugged into one of the site's wallboxes. Filter by
+        :attr:`~onekommafive.models.ActiveChargingSession.ev_id` for a
+        single-vehicle view.
+
+        Returns an empty list when no vehicle is currently charging, or when
+        none of the site's vehicles have
+        :meth:`~onekommafive.EVCharger.ev_charging_sessions_supported`
+        enabled (typical for pure GridX setups).
+        """
+        data = await self._client._request(
+            "GET",
+            self._sites_url("v1", "ev-charging-sessions", "active"),
+            error_label="Failed to get active EV charging sessions",
+        )
+        sessions = (data or {}).get("sessions") or []
+        return [ActiveChargingSession.from_dict(s) for s in sessions]
 
     # ------------------------------------------------------------------
     # Energy data

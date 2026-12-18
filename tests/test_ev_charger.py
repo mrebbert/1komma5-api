@@ -17,6 +17,9 @@ from tests.fixtures import (
     FAKE_SYSTEM_ID,
     make_client,
     make_ev_data,
+    make_monthly_summaries_data,
+    make_sessions_for_month_data,
+    make_smartcar_ev_data,
 )
 
 _BASE_URL = f"https://heartbeat.1komma5grad.com/api/v2/sites/{FAKE_SYSTEM_ID}/assets/evs/{FAKE_EV_ID}"
@@ -414,4 +417,185 @@ class TestAssignCharger:
             charger = _make_charger()
             with pytest.raises(RequestError, match="Failed to assign charger"):
                 await charger.assign_charger(self._NEW_CHARGER_ID)
+            await charger._client.close()
+
+
+# ---------------------------------------------------------------------------
+# SMARTCAR-shape readers (v1.8+)
+# ---------------------------------------------------------------------------
+
+
+def _smartcar_charger() -> EVCharger:
+    client = make_client()
+    system = MagicMock()
+    system.id.return_value = FAKE_SYSTEM_ID
+    return EVCharger(client, system, make_smartcar_ev_data())
+
+
+class TestSmartcarReaders:
+    """Vehicle-level fields that only populate on SMARTCAR-gateway accounts."""
+
+    def test_latest_soc_returned_as_percent(self) -> None:
+        assert _smartcar_charger().latest_soc() == pytest.approx(70.0)
+
+    def test_latest_soc_none_when_field_absent(self) -> None:
+        assert _make_charger().latest_soc() is None
+
+    def test_latest_soc_timestamp(self) -> None:
+        assert (
+            _smartcar_charger().latest_soc_timestamp() == "2026-06-15T12:00:00Z"
+        )
+
+    def test_ev_charging_sessions_supported_true(self) -> None:
+        assert _smartcar_charger().ev_charging_sessions_supported() is True
+
+    def test_ev_charging_sessions_supported_defaults_false(self) -> None:
+        """Absent on GridX accounts; wrapper returns False, not None."""
+        assert _make_charger().ev_charging_sessions_supported() is False
+
+    def test_gateway_id_returned_verbatim_with_prefix(self) -> None:
+        gid = _smartcar_charger().gateway_id()
+        assert gid is not None
+        assert gid.startswith("SMARTCAR:")
+
+    def test_emp_type(self) -> None:
+        assert _smartcar_charger().emp_type() == "1K5"
+        assert _make_charger().emp_type() == "GRIDX"
+
+    def test_data_source(self) -> None:
+        assert _smartcar_charger().data_source() == "AUTOMATED"
+        assert _make_charger().data_source() == "USER_INPUT"
+
+    def test_phases_supported(self) -> None:
+        assert _smartcar_charger().phases_supported() == [1, 3]
+        assert _make_charger().phases_supported() == []
+
+    def test_model_year(self) -> None:
+        assert _smartcar_charger().model_year() == 2020
+        assert _make_charger().model_year() is None
+
+    def test_firmware(self) -> None:
+        assert _smartcar_charger().firmware() == "-"
+        assert _make_charger().firmware() is None
+
+    def test_max_charging_current_a(self) -> None:
+        assert _smartcar_charger().max_charging_current_a() == pytest.approx(16.0)
+        assert _make_charger().max_charging_current_a() is None
+
+    def test_min_charging_current_accepts_flat_smartcar_shape(self) -> None:
+        """SMARTCAR shape is ``minChargeCurrentA: 5`` (flat int)."""
+        assert _smartcar_charger().min_charging_current_a() == pytest.approx(5.0)
+
+    def test_min_charging_current_still_reads_nested_gridx_shape(self) -> None:
+        """GridX shape ``minChargingCurrent: {value: 2}`` keeps working."""
+        assert _make_charger().min_charging_current_a() == pytest.approx(2.0)
+
+
+# ---------------------------------------------------------------------------
+# Historical session endpoints
+# ---------------------------------------------------------------------------
+
+_SESSIONS_BASE = (
+    f"https://heartbeat.1komma5grad.com/api/v1/sites/{FAKE_SYSTEM_ID}"
+    f"/assets/evs/{FAKE_EV_ID}/charging-sessions"
+)
+
+
+@pytest.mark.asyncio
+class TestGetChargingSessionsForMonth:
+    """Tests for ``EVCharger.get_charging_sessions_for_month``."""
+
+    async def test_accepts_date_and_formats_as_iso(self) -> None:
+        import datetime
+
+        with aioresponses() as m:
+            m.get(
+                f"{_SESSIONS_BASE}?month=2026-06-01T00:00:00Z",
+                payload=make_sessions_for_month_data(),
+                status=200,
+            )
+            charger = _make_charger()
+            result = await charger.get_charging_sessions_for_month(
+                datetime.date(2026, 6, 15)
+            )
+            assert result.ev_id == FAKE_EV_ID
+            assert len(result.sessions) == 2
+            assert result.sessions[0].energy_delivered_wh == pytest.approx(15000.0)
+            assert result.sessions[0].start_soc == pytest.approx(60.0)
+            assert result.sessions[0].energy_from_pv_wh == pytest.approx(4500.0)
+            assert result.sessions[0].average_price_eur_per_kwh == pytest.approx(
+                0.16
+            )
+            await charger._client.close()
+
+    async def test_accepts_string_passthrough(self) -> None:
+        with aioresponses() as m:
+            iso = "2026-05-01T00:00:00.000Z"
+            m.get(
+                f"{_SESSIONS_BASE}?month={iso}",
+                payload=make_sessions_for_month_data(),
+                status=200,
+            )
+            charger = _make_charger()
+            result = await charger.get_charging_sessions_for_month(iso)
+            assert result.total_energy_delivered_wh == pytest.approx(16000.0)
+            assert result.total_cost_eur == pytest.approx(2.55)
+            assert result.cost_currency == "EUR"
+            await charger._client.close()
+
+    async def test_raises_on_server_error(self) -> None:
+        with aioresponses() as m:
+            m.get(
+                f"{_SESSIONS_BASE}?month=2026-06-01T00:00:00Z",
+                payload={"error": "bad request"},
+                status=400,
+            )
+            charger = _make_charger()
+            import datetime
+
+            with pytest.raises(
+                RequestError, match="Failed to get charging sessions for month"
+            ):
+                await charger.get_charging_sessions_for_month(
+                    datetime.date(2026, 6, 1)
+                )
+            await charger._client.close()
+
+
+@pytest.mark.asyncio
+class TestGetMonthlySummaries:
+    """Tests for ``EVCharger.get_monthly_summaries``."""
+
+    async def test_flattens_years_into_sorted_months(self) -> None:
+        with aioresponses() as m:
+            m.get(
+                f"{_SESSIONS_BASE}/monthly-summaries",
+                payload=make_monthly_summaries_data(),
+                status=200,
+            )
+            charger = _make_charger()
+            history = await charger.get_monthly_summaries()
+            assert history.ev_id == FAKE_EV_ID
+            assert len(history.monthly_summaries) == 3
+            assert history.monthly_summaries[0].month == "2026-06-01T00:00:00+02:00"
+            assert history.monthly_summaries[
+                0
+            ].energy_delivered_wh == pytest.approx(60000.0)
+            assert history.monthly_summaries[0].total_cost_eur == pytest.approx(
+                15.0
+            )
+            await charger._client.close()
+
+    async def test_raises_on_server_error(self) -> None:
+        with aioresponses() as m:
+            m.get(
+                f"{_SESSIONS_BASE}/monthly-summaries",
+                payload={"error": "boom"},
+                status=500,
+            )
+            charger = _make_charger()
+            with pytest.raises(
+                RequestError, match="Failed to get monthly charging summaries"
+            ):
+                await charger.get_monthly_summaries()
             await charger._client.close()

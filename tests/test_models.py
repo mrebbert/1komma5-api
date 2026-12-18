@@ -602,3 +602,60 @@ class TestEmsSettings:
     def test_from_dict_empty_manual_settings(self) -> None:
         settings = EmsSettings.from_dict({"manualSettings": {}})
         assert settings.manual_devices == []
+
+
+class TestChargingSessionsModelsEdgeCases:
+    """Null-safety and unit-normalisation corner cases."""
+
+    def test_active_session_handles_missing_nested_blocks(self) -> None:
+        from onekommafive.models import ActiveChargingSession, ChargingMode
+
+        bare: dict[str, object] = {
+            "sessionId": "s-1",
+            "updatedAt": "2026-12-18T16:53:31.107Z",
+            "chargingMode": "QUICK_CHARGE",
+        }
+        session = ActiveChargingSession.from_dict(bare)
+        assert session.session_id == "s-1"
+        assert session.charging_mode is ChargingMode.QUICK_CHARGE
+        assert session.current_soc is None
+        assert session.power_w is None
+        assert session.energy_delivered_wh is None
+        assert session.plug_state is None
+        assert session.estimated_target_soc is None
+        assert session.estimated_reach_at is None
+
+    def test_completed_session_handles_missing_nested_blocks(self) -> None:
+        from onekommafive.models import CompletedChargingSession
+
+        session = CompletedChargingSession.from_dict({"sessionId": "s-2"})
+        assert session.total_cost_eur is None
+        assert session.cost_currency is None
+        assert session.energy_delivered_wh is None
+        assert session.start_soc is None
+        assert session.data_quality_issues == []
+
+    def test_active_session_accepts_power_already_in_watts(self) -> None:
+        """Verify the SDK does not double-convert when the API ships ``W``."""
+        from onekommafive.models import ActiveChargingSession
+
+        session = ActiveChargingSession.from_dict(
+            {
+                "sessionId": "s-3",
+                "updatedAt": "t",
+                "chargingMode": "QUICK_CHARGE",
+                "metrics": {"power": {"value": 7500, "unit": "W"}},
+            }
+        )
+        assert session.power_w == pytest.approx(7500.0)
+
+    def test_completed_session_accepts_energy_already_in_wh(self) -> None:
+        from onekommafive.models import CompletedChargingSession
+
+        session = CompletedChargingSession.from_dict(
+            {
+                "sessionId": "s-4",
+                "summary": {"energyDelivered": {"value": 1500, "unit": "Wh"}},
+            }
+        )
+        assert session.energy_delivered_wh == pytest.approx(1500.0)
