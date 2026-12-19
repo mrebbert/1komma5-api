@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime
+import re
 from typing import TYPE_CHECKING, Any
 
 from .models import (
@@ -14,6 +15,31 @@ from .models import (
 if TYPE_CHECKING:
     from .client import Client
     from .system import System
+
+
+_MONTH_RE = re.compile(r"^\d{4}-\d{2}$")
+_MONTH_DAY_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def _normalise_month_arg(
+    month: datetime.date | datetime.datetime | str,
+) -> str:
+    """Return a full ISO-8601 datetime the ``month`` query parameter accepts.
+
+    Accepts ``datetime.date``, ``datetime.datetime`` or a string; short string
+    forms (``"YYYY-MM"``, ``"YYYY-MM-DD"``) are padded to midnight UTC. Longer
+    strings pass through unchanged, including ones already carrying a time
+    component or timezone offset.
+    """
+    if isinstance(month, datetime.datetime):
+        return month.isoformat()
+    if isinstance(month, datetime.date):
+        return f"{month.year:04d}-{month.month:02d}-01T00:00:00Z"
+    if _MONTH_RE.match(month):
+        return f"{month}-01T00:00:00Z"
+    if _MONTH_DAY_RE.match(month):
+        return f"{month}T00:00:00Z"
+    return month
 
 
 class EVCharger:
@@ -155,16 +181,28 @@ class EVCharger:
         """Return the ISO-8601 timestamp of the :meth:`latest_soc` reading."""
         return self._data.get("latestSocTimestamp")
 
-    def ev_charging_sessions_supported(self) -> bool:
-        """Return ``True`` when the backend records charging sessions for this vehicle.
+    def ev_charging_sessions_supported(self) -> bool | None:
+        """Return whether the backend records charging sessions for this vehicle.
 
         Gates the three session endpoints
         (:meth:`~onekommafive.System.get_active_ev_charging_sessions`,
         :meth:`get_charging_sessions_for_month`, :meth:`get_monthly_summaries`):
-        when ``False`` the endpoints return empty lists. Observed ``True`` on
-        SMARTCAR-backed accounts, absent/``False`` on GridX.
+        when ``False`` the endpoints return empty lists.
+
+        - ``True`` / ``False`` — the backend returned the flag explicitly.
+          Observed ``True`` on SMARTCAR-backed accounts.
+        - ``None`` — the field is absent from this response. Verified present
+          on the single-vehicle endpoint
+          (``GET /api/v2/sites/{sid}/assets/evs/{ev_id}``); whether the list
+          endpoint (``GET /api/v2/sites/{sid}/assets/evs``) carries it is not
+          independently verified. Callers that gate functionality on this
+          value should treat ``None`` as "unknown" and fall back to a
+          heuristic such as ``ev.gateway_id().startswith("SMARTCAR:")``.
         """
-        return bool(self._data.get("evChargingSessionsSupported"))
+        value = self._data.get("evChargingSessionsSupported")
+        if value is None:
+            return None
+        return bool(value)
 
     def safety_range_km(self) -> float | None:
         """Return the safety range buffer in km, or ``None``.
@@ -422,10 +460,15 @@ class EVCharger:
         ``GET /api/v1/sites/{sid}/assets/evs/{ev_id}/charging-sessions?month=<iso>``
 
         The API requires a full ISO-8601 datetime for the ``month`` query
-        parameter; a plain ``YYYY-MM-DD`` is rejected with HTTP 400. Passing
-        a :class:`datetime.date` formats to ``YYYY-MM-01T00:00:00Z``; a
-        :class:`datetime.datetime` is sent via :meth:`~datetime.datetime.isoformat`;
-        an already-formatted string is passed through unchanged.
+        parameter; shorter forms (``"YYYY-MM"``, ``"YYYY-MM-DD"``) are rejected
+        with HTTP 400 ``Invalid ISO datetime``. The SDK normalises every accepted
+        input to the full form:
+
+        - :class:`datetime.date` → ``YYYY-MM-01T00:00:00Z``
+        - :class:`datetime.datetime` → :meth:`~datetime.datetime.isoformat`
+        - ``"YYYY-MM"`` → ``YYYY-MM-01T00:00:00Z``
+        - ``"YYYY-MM-DD"`` → ``YYYY-MM-DDT00:00:00Z``
+        - any longer string (containing ``T``) → passed through unchanged
 
         Returns an empty :attr:`~onekommafive.models.ChargingSessionsForMonth.sessions`
         list when :meth:`ev_charging_sessions_supported` is ``False``.
@@ -433,12 +476,7 @@ class EVCharger:
         Raises:
             RequestError: If the server returns a non-200 response.
         """
-        if isinstance(month, datetime.datetime):
-            iso = month.isoformat()
-        elif isinstance(month, datetime.date):
-            iso = f"{month.year:04d}-{month.month:02d}-01T00:00:00Z"
-        else:
-            iso = month
+        iso = _normalise_month_arg(month)
         data = await self._client._request(
             "GET",
             self._sessions_url(),

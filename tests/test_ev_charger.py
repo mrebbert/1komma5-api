@@ -449,9 +449,18 @@ class TestSmartcarReaders:
     def test_ev_charging_sessions_supported_true(self) -> None:
         assert _smartcar_charger().ev_charging_sessions_supported() is True
 
-    def test_ev_charging_sessions_supported_defaults_false(self) -> None:
-        """Absent on GridX accounts; wrapper returns False, not None."""
-        assert _make_charger().ev_charging_sessions_supported() is False
+    def test_ev_charging_sessions_supported_false_when_present(self) -> None:
+        """Explicit ``False`` in the payload surfaces as ``False``."""
+        client = make_client()
+        system = MagicMock()
+        system.id.return_value = FAKE_SYSTEM_ID
+        data = {**make_smartcar_ev_data(), "evChargingSessionsSupported": False}
+        charger = EVCharger(client, system, data)
+        assert charger.ev_charging_sessions_supported() is False
+
+    def test_ev_charging_sessions_supported_none_when_absent(self) -> None:
+        """Field missing from the response surfaces as ``None`` (unknown)."""
+        assert _make_charger().ev_charging_sessions_supported() is None
 
     def test_gateway_id_returned_verbatim_with_prefix(self) -> None:
         gid = _smartcar_charger().gateway_id()
@@ -527,7 +536,7 @@ class TestGetChargingSessionsForMonth:
             assert result.sessions[0].cost_currency == "EUR"
             await charger._client.close()
 
-    async def test_accepts_string_passthrough(self) -> None:
+    async def test_accepts_full_iso_string_passthrough(self) -> None:
         with aioresponses() as m:
             iso = "2026-05-01T00:00:00.000Z"
             m.get(
@@ -540,6 +549,30 @@ class TestGetChargingSessionsForMonth:
             assert result.total_energy_delivered_wh == pytest.approx(16000.0)
             assert result.total_cost == pytest.approx(2.55)
             assert result.cost_currency == "EUR"
+            await charger._client.close()
+
+    async def test_normalises_year_month_string(self) -> None:
+        """``"YYYY-MM"`` is padded to the full form the backend expects."""
+        with aioresponses() as m:
+            m.get(
+                f"{_SESSIONS_BASE}?month=2026-12-01T00:00:00Z",
+                payload=make_sessions_for_month_data(),
+                status=200,
+            )
+            charger = _make_charger()
+            await charger.get_charging_sessions_for_month("2026-12")
+            await charger._client.close()
+
+    async def test_normalises_year_month_day_string(self) -> None:
+        """``"YYYY-MM-DD"`` gets a ``T00:00:00Z`` time component appended."""
+        with aioresponses() as m:
+            m.get(
+                f"{_SESSIONS_BASE}?month=2026-06-15T00:00:00Z",
+                payload=make_sessions_for_month_data(),
+                status=200,
+            )
+            charger = _make_charger()
+            await charger.get_charging_sessions_for_month("2026-06-15")
             await charger._client.close()
 
     async def test_raises_on_server_error(self) -> None:

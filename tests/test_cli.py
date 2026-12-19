@@ -794,6 +794,84 @@ class TestCmdEvSummaries:
 
 
 # ---------------------------------------------------------------------------
+# ev-diagnose
+# ---------------------------------------------------------------------------
+
+
+class TestCmdEvDiagnose:
+    def _ev_mock(
+        self,
+        ev_id: str = FAKE_EV_ID,
+        supported: bool | None = True,
+    ) -> MagicMock:
+        ev = MagicMock()
+        ev.id.return_value = ev_id
+        ev.name.return_value = "Example EV"
+        ev.manufacturer.return_value = "ACME"
+        ev.model.return_value = "Model X"
+        ev.gateway_id.return_value = (
+            "SMARTCAR:11111111-2222-3333-4444-555555555555"
+        )
+        ev.data_source.return_value = "AUTOMATED"
+        ev.ev_charging_sessions_supported.return_value = supported
+        ev.latest_soc.return_value = 70.0
+        ev.latest_soc_timestamp.return_value = "2026-06-15T12:00:00Z"
+        ev.assigned_charger_id.return_value = "cccccccc-0000-0000-0000-000000000001"
+        return ev
+
+    def test_prints_masked_ids_only(self, mock_system, capsys) -> None:
+        ev = self._ev_mock()
+        mock_system.get_ev_chargers.return_value = [ev]
+        mock_system.get_wallboxes.return_value = []
+        _run("ev-diagnose")
+        out = capsys.readouterr().out
+        # Full UUIDs must not appear
+        assert FAKE_EV_ID not in out
+        assert "11111111-2222-3333-4444-555555555555" not in out
+        assert "cccccccc-0000-0000-0000-000000000001" not in out
+        # Gateway kind stays visible so the reader sees the shape
+        assert "SMARTCAR:" in out
+        # Diagnostics fields present
+        assert "AUTOMATED" in out
+        assert "True" in out
+        assert "70%" in out
+
+    def test_reports_none_when_flag_absent(self, mock_system, capsys) -> None:
+        ev = self._ev_mock(supported=None)
+        mock_system.get_ev_chargers.return_value = [ev]
+        mock_system.get_wallboxes.return_value = []
+        _run("ev-diagnose")
+        assert "None (field absent)" in capsys.readouterr().out
+
+    def test_prints_wallbox_section(self, mock_system, capsys) -> None:
+        mock_system.get_ev_chargers.return_value = [self._ev_mock()]
+        mock_system.get_wallboxes.return_value = [
+            Wallbox.from_dict(
+                {
+                    "id": "wb-0001-4321",
+                    "name": "Garage",
+                    "assignedEvId": FAKE_EV_ID,
+                }
+            )
+        ]
+        _run("ev-diagnose")
+        out = capsys.readouterr().out
+        assert "Wallbox" in out
+        assert "Garage" in out
+        # wallbox id and assigned-ev id are both masked
+        assert "wb-0001-4321" not in out
+        assert FAKE_EV_ID not in out
+
+    def test_reports_empty_system(self, mock_system, capsys) -> None:
+        mock_system.get_ev_chargers.return_value = []
+        mock_system.get_wallboxes.return_value = []
+        _run("ev-diagnose")
+        out = capsys.readouterr().out
+        assert "No EV chargers" in out
+        assert "No wallboxes" in out
+
+
+# ---------------------------------------------------------------------------
 # ems
 # ---------------------------------------------------------------------------
 

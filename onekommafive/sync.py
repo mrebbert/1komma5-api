@@ -523,7 +523,7 @@ class EVCharger:
     def latest_soc_timestamp(self) -> str | None:
         return self._async.latest_soc_timestamp()
 
-    def ev_charging_sessions_supported(self) -> bool:
+    def ev_charging_sessions_supported(self) -> bool | None:
         return self._async.ev_charging_sessions_supported()
 
     def gateway_id(self) -> str | None:
