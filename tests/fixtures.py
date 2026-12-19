@@ -334,8 +334,16 @@ def make_smartcar_ev_data(ev_id: str = FAKE_EV_ID) -> dict:
     integers (no nested ``minChargingCurrent`` block), the five session-related
     vehicle-level fields (``latestSoc``, ``latestSocTimestamp``, ``dataSource``,
     ``gatewayId``, ``evChargingSessionsSupported``) plus SMARTCAR-exclusive
-    ``year``, ``firmware``, ``phasesSupported``. Shape derived from a
-    SMARTCAR-gateway capture, Issue #91 2026-12-18.
+    ``year``, ``firmware``, ``phasesSupported``.
+
+    Shape derived from the **single-vehicle** endpoint
+    (``GET /api/v2/sites/{sid}/assets/evs/{ev_id}``), SMARTCAR-gateway capture
+    for Issue #91 on 2026-12-18. Whether the list endpoint
+    (``GET /api/v2/sites/{sid}/assets/evs``) carries the same five
+    session-related fields is not independently verified; downstream callers
+    that gate on :meth:`EVCharger.ev_charging_sessions_supported` should
+    accept ``None`` (field absent) and fall back to the
+    ``gatewayId``-prefix heuristic.
     """
     return {
         "id": ev_id,

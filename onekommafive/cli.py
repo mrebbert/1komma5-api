@@ -18,6 +18,7 @@ Usage:
     python cli.py ev-sessions
     python cli.py ev-sessions-month <YYYY-MM> [--ev <ev_id>]
     python cli.py ev-summaries [--ev <ev_id>]
+    python cli.py ev-diagnose
     python cli.py optimizations [--from YYYY-MM-DD[THH:MM]] [--to YYYY-MM-DD[THH:MM]]
     python cli.py savings [--from YYYY-MM-DD] [--to YYYY-MM-DD]
     python cli.py impact
@@ -1208,6 +1209,62 @@ def cmd_ev_summaries(args: argparse.Namespace) -> None:
         )
 
 
+def _mask_id(value: str | None) -> str:
+    """Return ``value`` with its middle redacted, last four characters kept.
+
+    Short values collapse to ``"***"``. Composite ``PREFIX:uuid`` strings keep
+    the prefix (useful for ``gatewayId`` like ``SMARTCAR:…``).
+    """
+    if value is None:
+        return "—"
+    if ":" in value:
+        prefix, rest = value.split(":", 1)
+        return f"{prefix}:{_mask_id(rest)}"
+    if len(value) <= 8:
+        return "***"
+    return f"{value[:4]}…{value[-4:]}"
+
+
+def _fmt_supported(flag: bool | None) -> str:
+    if flag is None:
+        return "None (field absent)"
+    return "True" if flag else "False"
+
+
+def cmd_ev_diagnose(args: argparse.Namespace) -> None:
+    """Dump the fields HA needs to decide why session sensors stay empty.
+
+    Prints masked IDs so the output can be shared verbatim in an issue tracker.
+    """
+    system = _get_system()
+    print(f"System: {_mask_id(system.id())}")
+    print()
+    evs = system.get_ev_chargers()
+    wallboxes = system.get_wallboxes()
+    if not evs:
+        print("No EV chargers registered on this system.")
+    for ev in evs:
+        label = " ".join(filter(None, [ev.manufacturer(), ev.model()])) or ev.name() or "—"
+        print(f"EV: {_mask_id(ev.id())}  {label}")
+        print(f"  name:                           {ev.name() or '—'}")
+        print(f"  gateway_id:                     {_mask_id(ev.gateway_id())}")
+        print(f"  data_source:                    {ev.data_source() or '—'}")
+        print(
+            f"  ev_charging_sessions_supported: "
+            f"{_fmt_supported(ev.ev_charging_sessions_supported())}"
+        )
+        print(f"  latest_soc:                     {_fmt_soc(ev.latest_soc())}")
+        print(f"  latest_soc_timestamp:           {ev.latest_soc_timestamp() or '—'}")
+        print(f"  assigned_charger_id:            {_mask_id(ev.assigned_charger_id())}")
+        print()
+    if not wallboxes:
+        print("No wallboxes registered on this system.")
+        return
+    for wb in wallboxes:
+        print(f"Wallbox: {_mask_id(wb.id)}  {wb.name or '—'}")
+        print(f"  assigned_ev_id: {_mask_id(wb.assigned_ev_id)}")
+
+
 def cmd_ems(args: argparse.Namespace) -> None:
     system = _get_system()
     settings = system.get_ems_settings()
@@ -1491,6 +1548,11 @@ def main() -> None:
     )
     _add_ev_selector_args(ev_summaries_p)
     ev_summaries_p.set_defaults(func=cmd_ev_summaries)
+
+    sub.add_parser(
+        "ev-diagnose",
+        help="Dump the EV-charger fields needed to diagnose empty-session setups",
+    ).set_defaults(func=cmd_ev_diagnose)
 
     sub.add_parser(
         "price-config",

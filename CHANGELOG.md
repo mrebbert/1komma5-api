@@ -8,6 +8,37 @@ Full per-commit history: <https://github.com/mrebbert/1komma5-api/commits/main>.
 
 ## [Unreleased]
 
+## [1.8.2] - 2026-12-19
+
+### Fixed
+- `EVCharger.get_charging_sessions_for_month(month)` now normalises
+  short string inputs instead of passing them through. `"YYYY-MM"`
+  becomes `"YYYY-MM-01T00:00:00Z"` and `"YYYY-MM-DD"` becomes
+  `"YYYY-MM-DDT00:00:00Z"`, matching the full ISO-8601 datetime the
+  backend requires. The v1.8.0 CHANGELOG had claimed this normalisation
+  but the code only covered `datetime.date` / `datetime.datetime`;
+  callers passing `"2026-12"` hit `HTTP 400 "Invalid ISO datetime"`.
+
+### Changed
+- `EVCharger.ev_charging_sessions_supported()` now returns
+  `bool | None`. `None` means the field is absent from the response
+  (capability unknown), `True` / `False` are explicit backend values.
+  Verified present on the single-vehicle endpoint
+  (`GET /api/v2/sites/{sid}/assets/evs/{ev_id}`); whether the list
+  endpoint carries it is not independently confirmed. Callers that
+  gate on this value should accept `None` and fall back to
+  `ev.gateway_id().startswith("SMARTCAR:")` or fetch the single-vehicle
+  endpoint for the vehicle in question. `bool(ev.ev_charging_sessions_supported())`
+  still evaluates as before (`None` and `False` are both falsy).
+
+### Added
+- `1k5 ev-diagnose` dumps the EV-charger fields HA needs to decide
+  why session sensors stay empty on a given account: per vehicle the
+  gateway id, data source, supported flag, latest SoC and assigned
+  charger id; per wallbox the id, name and assigned ev id. IDs are
+  masked (gateway-kind prefix kept, last four characters shown) so
+  the output can be pasted verbatim into an issue tracker.
+
 ## [1.8.1] - 2026-12-18
 
 ### Changed
@@ -522,7 +553,8 @@ package; CI, docs and tests only. Safe to upgrade.
 - Python 3.13+ required. For Python 3.11/3.12 compatibility, pin
   `onekommafive<1.0`.
 
-[Unreleased]: https://github.com/mrebbert/1komma5-api/compare/v1.8.1...HEAD
+[Unreleased]: https://github.com/mrebbert/1komma5-api/compare/v1.8.2...HEAD
+[1.8.2]: https://github.com/mrebbert/1komma5-api/compare/v1.8.1...v1.8.2
 [1.8.1]: https://github.com/mrebbert/1komma5-api/compare/v1.8.0...v1.8.1
 [1.8.0]: https://github.com/mrebbert/1komma5-api/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/mrebbert/1komma5-api/compare/v1.6.2...v1.7.0
