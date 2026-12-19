@@ -8,6 +8,32 @@ Full per-commit history: <https://github.com/mrebbert/1komma5-api/commits/main>.
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-19
+
+### Added
+- `System.get_ev_charger_by_id(ev_id)` fetches the single-vehicle
+  response for one EV (``GET /api/v2/sites/{sid}/assets/evs/{ev_id}``)
+  and returns a fully-populated :class:`EVCharger`. Use it when the
+  list endpoint's reduced shape is not enough; the list drops
+  ``latestSoc``, ``latestSocTimestamp`` and
+  ``evChargingSessionsSupported`` even on SMARTCAR-backed vehicles
+  (verified 2026-12-19). Typical usage: call once per vehicle at
+  setup time, keep the list endpoint for hot-path polling.
+- `Wallbox.plugged_in_state` reads the ``pluggedInState`` field from
+  the wallbox list response (observed value ``"PLUGGED_IN"``; open set).
+
+### Changed
+- `EVCharger.gateway_id()` docstring now lists ``MANUAL:`` as a third
+  observed gateway-kind prefix next to ``SMARTCAR:`` and ``GRIDX:``.
+  The reader itself is unchanged; the SDK keeps returning the raw
+  composite string.
+- API.md EV-list section replaces the previous "shape not independently
+  verified" caveat with the confirmed field-by-field diff between list
+  and single-vehicle responses.
+- `EVCharger.ev_charging_sessions_supported()` docstring now points
+  callers at :meth:`System.get_ev_charger_by_id` as the authoritative
+  source when the list returns ``None``.
+
 ## [1.8.2] - 2026-12-19
 
 ### Fixed
@@ -553,7 +579,8 @@ package; CI, docs and tests only. Safe to upgrade.
 - Python 3.13+ required. For Python 3.11/3.12 compatibility, pin
   `onekommafive<1.0`.
 
-[Unreleased]: https://github.com/mrebbert/1komma5-api/compare/v1.8.2...HEAD
+[Unreleased]: https://github.com/mrebbert/1komma5-api/compare/v1.9.0...HEAD
+[1.9.0]: https://github.com/mrebbert/1komma5-api/compare/v1.8.2...v1.9.0
 [1.8.2]: https://github.com/mrebbert/1komma5-api/compare/v1.8.1...v1.8.2
 [1.8.1]: https://github.com/mrebbert/1komma5-api/compare/v1.8.0...v1.8.1
 [1.8.0]: https://github.com/mrebbert/1komma5-api/compare/v1.7.0...v1.8.0

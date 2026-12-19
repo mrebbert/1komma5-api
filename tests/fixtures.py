@@ -338,12 +338,13 @@ def make_smartcar_ev_data(ev_id: str = FAKE_EV_ID) -> dict:
 
     Shape derived from the **single-vehicle** endpoint
     (``GET /api/v2/sites/{sid}/assets/evs/{ev_id}``), SMARTCAR-gateway capture
-    for Issue #91 on 2026-12-18. Whether the list endpoint
-    (``GET /api/v2/sites/{sid}/assets/evs``) carries the same five
-    session-related fields is not independently verified; downstream callers
-    that gate on :meth:`EVCharger.ev_charging_sessions_supported` should
-    accept ``None`` (field absent) and fall back to the
-    ``gatewayId``-prefix heuristic.
+    for Issue #91 on 2026-12-18. The list endpoint
+    (``GET /api/v2/sites/{sid}/assets/evs``) ships the static vehicle fields
+    and ``gatewayId`` / ``dataSource`` the same way, but **drops** the three
+    dynamic fields ``latestSoc``, ``latestSocTimestamp`` and
+    ``evChargingSessionsSupported`` even on SMARTCAR-backed vehicles
+    (list-response capture 2026-12-19). Callers that need those values must
+    use :meth:`~onekommafive.System.get_ev_charger_by_id`.
     """
     return {
         "id": ev_id,
@@ -878,12 +879,14 @@ def make_price_guarantee_data_bff(value: int | None = 12) -> dict:
 
 def make_wallboxes_data() -> list[dict]:
     """Return a site-scoped ``/api/v1/sites/{id}/assets/ev-chargers``
-    v0.2.0+ response payload (list of wallboxes)."""
+    v0.2.0+ response payload (list of wallboxes). ``pluggedInState``
+    was added to the capture in Issue #91 on 2026-12-19."""
     return [
         {
             "id": "wb-0001-0000-0000-0000-000000000001",
             "name": "Wallbox",
             "assignedEvId": FAKE_EV_ID,
+            "pluggedInState": "PLUGGED_IN",
         }
     ]
 

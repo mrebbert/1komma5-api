@@ -325,6 +325,10 @@ class System:
         async_chargers = self._runner.run(self._async.get_ev_chargers())
         return [EVCharger._wrap(self._runner, c) for c in async_chargers]
 
+    def get_ev_charger_by_id(self, ev_id: str) -> EVCharger:
+        async_charger = self._runner.run(self._async.get_ev_charger_by_id(ev_id))
+        return EVCharger._wrap(self._runner, async_charger)
+
     def get_active_ev_charging_sessions(self) -> list[ActiveChargingSession]:
         return self._runner.run(self._async.get_active_ev_charging_sessions())
 
