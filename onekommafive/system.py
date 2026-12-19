@@ -222,6 +222,14 @@ class System:
         """Retrieve all EV (vehicle-side) charging profiles bound to this site.
 
         ``GET /api/v2/sites/{id}/assets/evs``.
+
+        The list response carries the static vehicle data (name, manufacturer,
+        model, capacity, charging mode, target SoC, `gatewayId`, flat
+        min/max charging current, `phasesSupported`, `year`, `firmware`,
+        `chargerId`) for every registered vehicle, but it drops the three
+        dynamic SMARTCAR fields: `latestSoc`, `latestSocTimestamp` and
+        `evChargingSessionsSupported`. To read those for a specific vehicle,
+        call :meth:`get_ev_charger_by_id` with its id.
         """
         from .ev_charger import EVCharger
 
@@ -231,6 +239,31 @@ class System:
             error_label="Failed to get EV chargers",
         )
         return [EVCharger(self._client, self, ev) for ev in data]
+
+    async def get_ev_charger_by_id(self, ev_id: str) -> EVCharger:
+        """Retrieve the full vehicle profile for one EV on this site.
+
+        ``GET /api/v2/sites/{id}/assets/evs/{ev_id}``.
+
+        Unlike :meth:`get_ev_chargers`, the single-vehicle response carries
+        the three dynamic SMARTCAR fields ``latestSoc``,
+        ``latestSocTimestamp`` and ``evChargingSessionsSupported`` when the
+        vehicle has an automated gateway. Call this once per vehicle at
+        setup time if you need the live SoC or an authoritative support
+        flag; the list endpoint is cheaper for everything else.
+
+        Raises:
+            RequestError: If the server returns a non-200 response
+                (for example when ``ev_id`` is not registered on this site).
+        """
+        from .ev_charger import EVCharger
+
+        data = await self._client._request(
+            "GET",
+            self._sites_url("v2", "assets", "evs", ev_id),
+            error_label=f"Failed to get EV charger {ev_id!r}",
+        )
+        return EVCharger(self._client, self, data)
 
     async def get_active_ev_charging_sessions(self) -> list[ActiveChargingSession]:
         """Retrieve all currently-running EV charging sessions on this site.

@@ -47,6 +47,7 @@ from onekommafive.models import (
 )
 from onekommafive.system import System
 from tests.fixtures import (
+    FAKE_EV_ID,
     FAKE_SYSTEM_ID,
     FAKE_USER_ID,
     make_active_charging_session_data,
@@ -77,6 +78,7 @@ from tests.fixtures import (
     make_self_sufficiency_events_data,
     make_site_details_data,
     make_smart_meter_data,
+    make_smartcar_ev_data,
     make_status_and_assets_data,
     make_subscription_eligibility_data,
     make_subscriptions_data,
@@ -392,6 +394,35 @@ class TestGetEvChargers:
             )
             with pytest.raises(RequestError, match="Failed to get EV chargers"):
                 await _make_system().get_ev_chargers()
+
+
+class TestGetEvChargerById:
+    """Tests for System.get_ev_charger_by_id."""
+
+    async def test_returns_single_ev_charger_with_dynamic_fields(self) -> None:
+        with aioresponses() as m:
+            m.get(
+                _u(f"{_SITE_BASE_V2}/assets/evs/{FAKE_EV_ID}"),
+                payload=make_smartcar_ev_data(),
+                status=200,
+            )
+            charger = await _make_system().get_ev_charger_by_id(FAKE_EV_ID)
+            assert isinstance(charger, EVCharger)
+            # Dynamic fields only the single-vehicle endpoint carries
+            assert charger.latest_soc() == pytest.approx(70.0)
+            assert charger.ev_charging_sessions_supported() is True
+            assert charger.gateway_id() is not None
+            assert charger.gateway_id().startswith("SMARTCAR:")
+
+    async def test_raises_on_404(self) -> None:
+        with aioresponses() as m:
+            m.get(
+                _u(f"{_SITE_BASE_V2}/assets/evs/unknown-ev"),
+                payload={"error": "not found"},
+                status=404,
+            )
+            with pytest.raises(RequestError, match="Failed to get EV charger"):
+                await _make_system().get_ev_charger_by_id("unknown-ev")
 
 
 # ---------------------------------------------------------------------------
@@ -1300,6 +1331,22 @@ class TestGetWallboxes:
             assert boxes[0].name == "Wallbox"
             assert boxes[0].id == "wb-0001-0000-0000-0000-000000000001"
             assert boxes[0].assigned_ev_id == "ev-1111-1111-1111-111111111111"
+
+    async def test_plugged_in_state_surfaces_from_response(self) -> None:
+        with aioresponses() as m:
+            m.get(_u(self._URL), payload=make_wallboxes_data(), status=200)
+            boxes = await _make_system().get_wallboxes()
+            assert boxes[0].plugged_in_state == "PLUGGED_IN"
+
+    async def test_plugged_in_state_is_none_when_absent(self) -> None:
+        with aioresponses() as m:
+            m.get(
+                _u(self._URL),
+                payload=[{"id": "wb-1", "name": "Legacy", "assignedEvId": None}],
+                status=200,
+            )
+            boxes = await _make_system().get_wallboxes()
+            assert boxes[0].plugged_in_state is None
 
     async def test_gridx_hardware_id_is_none_on_site_scoped_response(self) -> None:
         with aioresponses() as m:

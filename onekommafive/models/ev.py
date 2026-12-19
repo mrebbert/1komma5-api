@@ -113,6 +113,13 @@ class Wallbox:
     """UUID of the EV/vehicle profile currently paired with this wallbox
     (matches the ``id`` returned by :meth:`~onekommafive.System.get_ev_chargers`)."""
 
+    plugged_in_state: str | None
+    """Cable state of the wallbox.
+
+    **Observed value:** ``"PLUGGED_IN"``. The backend may return other
+    values (plausibly ``"UNPLUGGED"``) and may omit the field on older
+    firmwares; the SDK returns the raw string or ``None`` unchanged."""
+
     raw: dict[str, Any] = field(repr=False)
 
     @classmethod
@@ -122,6 +129,7 @@ class Wallbox:
             gridx_hardware_id=data.get("gridxHardwareId"),
             name=data.get("name"),
             assigned_ev_id=data.get("assignedEvId"),
+            plugged_in_state=data.get("pluggedInState"),
             raw=data,
         )
 

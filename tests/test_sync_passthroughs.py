@@ -144,6 +144,20 @@ def test_system_get_ev_chargers_wraps_each() -> None:
         assert isinstance(chargers[0], EVCharger)
 
 
+def test_system_get_ev_charger_by_id_wraps_the_result() -> None:
+    with _make_sync_client() as client:
+        async_charger = MagicMock()
+        async_charger.id.return_value = "ev-42"
+        async_system = MagicMock()
+        async_system.get_ev_charger_by_id = AsyncMock(return_value=async_charger)
+        wrapper = System.__new__(System)
+        wrapper._runner = client._runner
+        wrapper._async = async_system
+        charger = wrapper.get_ev_charger_by_id("ev-42")
+        assert isinstance(charger, EVCharger)
+        async_system.get_ev_charger_by_id.assert_awaited_once_with("ev-42")
+
+
 EV_ACCESSORS = [
     "id",
     "name",

@@ -148,9 +148,11 @@ class EVCharger:
         The backend returns a composite string: the prefix before ``":"``
         names the gateway kind, the suffix is its id.
 
-        **Observed prefixes:** ``"SMARTCAR"``, ``"GRIDX"``. Other gateway
-        kinds (e.g. Enphase) may use their own prefix; the SDK returns the
-        full composite string unchanged so callers can match the prefix
+        **Observed prefixes:** ``"SMARTCAR"`` (OEM automated gateway),
+        ``"GRIDX"`` (physical GridX device gateway), ``"MANUAL"`` (user-
+        tracked vehicle without an automated gateway). Other prefixes are
+        plausible on third-party hardware; the SDK returns the full
+        composite string unchanged so callers can match the prefix
         themselves.
         """
         return self._data.get("gatewayId")
@@ -191,13 +193,15 @@ class EVCharger:
 
         - ``True`` / ``False`` — the backend returned the flag explicitly.
           Observed ``True`` on SMARTCAR-backed accounts.
-        - ``None`` — the field is absent from this response. Verified present
-          on the single-vehicle endpoint
-          (``GET /api/v2/sites/{sid}/assets/evs/{ev_id}``); whether the list
-          endpoint (``GET /api/v2/sites/{sid}/assets/evs``) carries it is not
-          independently verified. Callers that gate functionality on this
-          value should treat ``None`` as "unknown" and fall back to a
-          heuristic such as ``ev.gateway_id().startswith("SMARTCAR:")``.
+        - ``None`` — the field is absent from this response. The list
+          endpoint (``GET /api/v2/sites/{sid}/assets/evs``) drops the flag
+          for every vehicle, SMARTCAR or not; only the single-vehicle
+          endpoint (``GET /api/v2/sites/{sid}/assets/evs/{ev_id}``) carries
+          it on gateway-backed vehicles. Callers that need an authoritative
+          value should fetch that endpoint via
+          :meth:`~onekommafive.System.get_ev_charger_by_id`, or fall back to
+          a prefix heuristic on :meth:`gateway_id` such as
+          ``ev.gateway_id().startswith("SMARTCAR:")``.
         """
         value = self._data.get("evChargingSessionsSupported")
         if value is None:
