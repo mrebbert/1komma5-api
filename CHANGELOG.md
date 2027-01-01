@@ -8,6 +8,25 @@ Full per-commit history: <https://github.com/mrebbert/1komma5-api/commits/main>.
 
 ## [Unreleased]
 
+## [1.10.0] - 2027-01-01
+
+### Added
+- `Subscription.plan_id`, `Subscription.plan_key`, `Subscription.product_id`
+  and `Subscription.product_key` expose the four contract-identity
+  fields introduced with the v3 subscription shape. Populated on
+  DYNAMIC_PULSE contracts; ``None`` elsewhere.
+
+### Changed
+- `System.get_subscriptions()` now calls
+  ``GET /api/v4/customers/{cid}/subscriptions`` (was ``v1``). Live-verified
+  on 2027-01-01. The SDK model contract is unchanged; existing callers
+  keep reading the same attributes.
+- `Subscription.electricity_contract_number` and
+  `Subscription.market_location_id` are **deprecated**: the v4
+  response no longer carries these fields and both attributes always
+  return ``None``. They stay on the dataclass for source-level
+  compatibility and will be removed in the next major release.
+
 ## [1.9.0] - 2026-12-19
 
 ### Added
