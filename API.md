@@ -263,13 +263,13 @@ curl -s -H "Authorization: Bearer $BEARER_TOKEN" \
 
 ### Subscriptions
 
-`GET /api/v1/customers/$CUSTOMER_ID/subscriptions` — all active service contracts for a customer. Typical composition: an electricity contract (`DYNAMIC_PULSE`), a smart-meter contract (`SMART_METER`), a platform-access contract (`HEARTBEAT`), and a trading contract (`ENERGY_TRADER`).
+`GET /api/v4/customers/$CUSTOMER_ID/subscriptions` — all active service contracts for a customer. Typical composition: an electricity contract (`DYNAMIC_PULSE`), a smart-meter contract (`SMART_METER`), a platform-access contract (`HEARTBEAT`), and a trading contract (`ENERGY_TRADER`).
 
 **Example**
 
 ```bash
 curl -s -H "Authorization: Bearer $BEARER_TOKEN" \
-  "https://customer-identity.1komma5grad.com/api/v1/customers/$CUSTOMER_ID/subscriptions" | jq .
+  "https://customer-identity.1komma5grad.com/api/v4/customers/$CUSTOMER_ID/subscriptions" | jq .
 ```
 
 **Response** (excerpt — one DYNAMIC_PULSE contract; PII fields anonymised)
@@ -299,8 +299,10 @@ curl -s -H "Authorization: Bearer $BEARER_TOKEN" \
       "paymentMethod": "DIRECT_DEBIT",
       "paymentIban": "<IBAN>",
 
-      "electricityContractNumber": "<number>",
-      "marketLocationId": "<11-digit-id>",
+      "planId": "<uuid>",
+      "planKey": "dynamic-pulse",
+      "productId": "<uuid>",
+      "productKey": "dynamic-pulse-product",
       "priceGuaranteeUnit": "ct/kWh",
       "priceGuaranteeValue": 12,
       "priceGuaranteeVersion": "DE_PRICE_GUARANTEE_V2",
@@ -366,6 +368,12 @@ Other contract types share the universal fields (`id`, `type`, `status`, `price`
 - `SMART_METER` — has `null` price, 24-month notice, plus `meterId`, `supplier`, `deviceManufacturer`, `deviceMeasuringType`, `marketLocationIdConsumption`/`FeedIn`, `crmBranchLocation` (installer name), `meterInstallationDate`.
 - `HEARTBEAT` — minimal shape, `price: 0`, `paymentMethod: "NO_PAYMENT"`.
 - `ENERGY_TRADER` — typical price 14.99 EUR / month.
+
+**Version history**
+
+- **v4** (SDK 1.10.0+): the DYNAMIC_PULSE contract no longer carries `electricityContractNumber` or `marketLocationId`; the four identity fields `planId`, `planKey`, `productId`, `productKey` are now on the subscription itself (not only inside `agreedTerms`). Pagination fields are back in the top-level response.
+- **v3**: added the contract-level plan/product identity fields; dropped the top-level pagination fields.
+- **v1**: legacy shape still accepted by the backend but not exposed in the app.
 
 **Notes**
 
