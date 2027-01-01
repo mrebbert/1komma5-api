@@ -1575,7 +1575,7 @@ class TestGetCustomer:
 
 
 # ---------------------------------------------------------------------------
-# Subscriptions (customer-identity v1)
+# Subscriptions (customer-identity v4)
 # ---------------------------------------------------------------------------
 
 
@@ -1653,7 +1653,7 @@ class TestGetSubscriptionEligibility:
 
 class TestGetSubscriptions:
     _CUSTOMER_ID = "cust-0001"
-    _URL = f"{_IDENTITY_BASE}/api/v1/customers/{_CUSTOMER_ID}/subscriptions"
+    _URL = f"{_IDENTITY_BASE}/api/v4/customers/{_CUSTOMER_ID}/subscriptions"
 
     async def test_returns_all_four_subscription_types(self) -> None:
         with aioresponses() as m:
@@ -1728,11 +1728,34 @@ class TestGetSubscriptions:
                 ).subscriptions
             }
             dp = subs["DYNAMIC_PULSE"]
-            assert dp.electricity_contract_number == "600000001"
-            assert dp.market_location_id == "50000000001"
+            # v1-only fields dropped by the v4 response — SDK attributes
+            # stay for source-compat but always return None now.
+            assert dp.electricity_contract_number is None
+            assert dp.market_location_id is None
+            # v3/v4 plan/product identity
+            assert dp.plan_id == "plan-dp-0000-0000-0000-000000000001"
+            assert dp.plan_key == "dynamic-pulse"
+            assert dp.product_id == "prod-dp-0000-0000-0000-000000000001"
+            assert dp.product_key == "dynamic-pulse-product"
             assert dp.price_guarantee_value == 12
             assert dp.price_guarantee_unit == "ct/kWh"
             assert dp.price_guarantee_version == "DE_PRICE_GUARANTEE_V2"
+
+    async def test_non_dynamic_pulse_has_no_plan_identity(self) -> None:
+        with aioresponses() as m:
+            m.get(_u(self._URL), payload=make_subscriptions_data(), status=200)
+            subs = {
+                s.type: s
+                for s in (
+                    await _make_system().get_subscriptions(self._CUSTOMER_ID)
+                ).subscriptions
+            }
+            for kind in ("SMART_METER", "HEARTBEAT", "ENERGY_TRADER"):
+                s = subs[kind]
+                assert s.plan_id is None
+                assert s.plan_key is None
+                assert s.product_id is None
+                assert s.product_key is None
 
     async def test_smart_meter_type_recognized_but_hardware_fields_not_mapped(
         self,

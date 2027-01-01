@@ -1299,7 +1299,7 @@ def _make_hb_price_window(
 
 
 def make_subscriptions_data() -> dict:
-    """Return a /customers/{cid}/subscriptions v1 response payload.
+    """Return a /customers/{cid}/subscriptions v4 response payload.
 
     Mirrors the live 4-contract shape: DYNAMIC_PULSE + SMART_METER +
     HEARTBEAT + ENERGY_TRADER. PII fields (IBAN, addresses, CRM/Zoho/
@@ -1313,7 +1313,6 @@ def make_subscriptions_data() -> dict:
                 "id": "sub-dp-0000-0000-0000-000000000001",
                 "createdAt": "2025-01-23T08:19:55.953Z",
                 "updatedAt": "2025-12-01T23:01:36.586Z",
-                "electricityContractNumber": "600000001",
                 "deletedAt": None,
                 "status": "ACTIVE",
                 "signedDate": "2025-01-23T08:19:55.881Z",
@@ -1356,7 +1355,10 @@ def make_subscriptions_data() -> dict:
                 "lumenazaContractId": "600000001",
                 "lumenazaConsumerId": "1400000001",
                 "zohoReferenceId": "500000000000000001",
-                "marketLocationId": "50000000001",
+                "planId": "plan-dp-0000-0000-0000-000000000001",
+                "planKey": "dynamic-pulse",
+                "productId": "prod-dp-0000-0000-0000-000000000001",
+                "productKey": "dynamic-pulse-product",
                 "heartbeatPriceGuarantee": "NONE",
                 "priceGuaranteeUnit": "ct/kWh",
                 "priceGuaranteeValue": 12,
@@ -1402,7 +1404,6 @@ def make_subscriptions_data() -> dict:
                 "id": "sub-sm-0000-0000-0000-000000000002",
                 "createdAt": "2025-04-09T11:28:34.562Z",
                 "updatedAt": "2026-08-03T21:23:35.897Z",
-                "electricityContractNumber": None,
                 "deletedAt": None,
                 "status": "ACTIVE",
                 "signedDate": "2025-04-11T00:00Z",
@@ -1435,7 +1436,6 @@ def make_subscriptions_data() -> dict:
                 "id": "sub-hb-0000-0000-0000-000000000003",
                 "createdAt": "2025-01-23T08:19:55.953Z",
                 "updatedAt": "2025-01-23T08:19:55.953Z",
-                "electricityContractNumber": None,
                 "status": "ACTIVE",
                 "signedDate": "2025-01-23T08:19:55.881Z",
                 "renewal": "AUTOMATIC",
@@ -1458,7 +1458,6 @@ def make_subscriptions_data() -> dict:
                 "id": "sub-et-0000-0000-0000-000000000004",
                 "createdAt": "2025-01-23T08:19:55.953Z",
                 "updatedAt": "2025-12-01T23:01:36.550Z",
-                "electricityContractNumber": None,
                 "status": "ACTIVE",
                 "signedDate": "2025-01-23T08:19:55.881Z",
                 "renewal": "AUTOMATIC",
