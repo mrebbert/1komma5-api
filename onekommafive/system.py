@@ -696,7 +696,7 @@ class System:
     async def get_subscriptions(self, customer_id: str) -> SubscriptionsList:
         """Fetch all customer subscriptions / contracts.
 
-        ``GET /api/v1/customers/{cid}/subscriptions`` (IDENTITY host).
+        ``GET /api/v4/customers/{cid}/subscriptions`` (IDENTITY host).
         Returns all active contracts for a customer — electricity
         (``DYNAMIC_PULSE``), smart-meter (``SMART_METER``), platform
         (``HEARTBEAT``), trading (``ENERGY_TRADER``) — with universal
@@ -705,14 +705,16 @@ class System:
         in :attr:`~onekommafive.Subscription.raw`.
 
         See :class:`~onekommafive.Subscription` for the mapped subset
-        and PII handling.
+        and PII handling. ``electricityContractNumber`` and
+        ``marketLocationId`` disappeared with the v4 migration and
+        always return ``None``.
 
         ``customer_id`` is available via :meth:`get_details` — same
         pattern as :meth:`get_customer`.
         """
         data = await self._client._request(
             "GET",
-            self._client.identity_url("v1", "customers", customer_id, "subscriptions"),
+            self._client.identity_url("v4", "customers", customer_id, "subscriptions"),
             error_label="Failed to get subscriptions",
         )
         return SubscriptionsList.from_dict(data)

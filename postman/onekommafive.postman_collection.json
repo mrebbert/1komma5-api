@@ -780,18 +780,18 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{identityUrl}}/v1/customers/{{customerId}}/subscriptions",
+              "raw": "{{identityUrl}}/v4/customers/{{customerId}}/subscriptions",
               "host": [
                 "{{identityUrl}}"
               ],
               "path": [
-                "v1",
+                "v4",
                 "customers",
                 "{{customerId}}",
                 "subscriptions"
               ]
             },
-            "description": "All customer contracts. Typical composition: DYNAMIC_PULSE (electricity), SMART_METER (24-mo notice), HEARTBEAT (0 EUR), ENERGY_TRADER (14.99 EUR/mo). Response is PII-heavy — includes `paymentIban`, delivery/billing addresses, CRM identifiers (Zoho/Lumenaza), a `statusHistory` block, and an embedded `metadata.payload` with the full Zoho booking record. The Python client (`System.get_subscriptions`) maps only the universal contract metadata (type/status/price/dates/notice/renewal/paymentMethod-enum/terms + DYNAMIC_PULSE contract-identity fields) and keeps all PII in `.raw`."
+            "description": "All customer contracts. Typical composition: DYNAMIC_PULSE (electricity), SMART_METER (24-mo notice), HEARTBEAT (0 EUR), ENERGY_TRADER (14.99 EUR/mo). Response is PII-heavy — includes `paymentIban`, delivery/billing addresses, CRM identifiers (Zoho/Lumenaza), a `statusHistory` block, and an embedded `metadata.payload` with the full Zoho booking record. The Python client (`System.get_subscriptions`) maps only the universal contract metadata (type/status/price/dates/notice/renewal/paymentMethod-enum/terms + planId/planKey/productId/productKey identity) and keeps all PII in `.raw`. The v4 response drops the v1-only fields `electricityContractNumber` and `marketLocationId`."
           },
           "response": []
         },

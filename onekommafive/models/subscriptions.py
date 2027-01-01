@@ -1,4 +1,4 @@
-"""Customer subscription / contract models (``/api/v1/customers/{cid}/subscriptions``)."""
+"""Customer subscription / contract models (``/api/v4/customers/{cid}/subscriptions``)."""
 
 from dataclasses import dataclass, field
 from typing import Any
@@ -9,7 +9,7 @@ class AgreedTerm:
     """One revision of the commercial terms agreed for a subscription.
 
     Element of :attr:`Subscription.agreed_terms`. Observed from
-    2026-11-05 on ``GET /api/v1/customers/{cid}/subscriptions``: each
+    2026-11-05 on ``GET /api/v4/customers/{cid}/subscriptions``: each
     contract carries a list of such revisions, the current one has
     ``effective_until=None``.
     """
@@ -158,12 +158,37 @@ class Subscription:
     country_code: str | None
     """ISO country code, e.g. ``"DE"``."""
 
-    # DYNAMIC_PULSE-only contract-identity fields
+    # DYNAMIC_PULSE-only contract-identity fields.
+    # Removed from the response with the v4 migration on 2027-01-01;
+    # still listed here so source-level callers do not see a break.
+    # Slated for removal in the next major version.
     electricity_contract_number: str | None
-    """Electricity contract number (DYNAMIC_PULSE only)."""
+    """Electricity contract number (DYNAMIC_PULSE only).
+
+    Not present in ``/api/v4/customers/{cid}/subscriptions``; kept for
+    source compatibility and always ``None`` on v4+ responses.
+    """
 
     market_location_id: str | None
-    """German market location ID (MaLo) — DYNAMIC_PULSE only."""
+    """German market location ID (MaLo) — DYNAMIC_PULSE only.
+
+    Not present in ``/api/v4/customers/{cid}/subscriptions``; kept for
+    source compatibility and always ``None`` on v4+ responses.
+    """
+
+    # v3/v4 contract identity — the Lumenaza plan/product pair for
+    # DYNAMIC_PULSE contracts, ``None`` elsewhere.
+    plan_id: str | None
+    """Plan UUID (Lumenaza plan identifier)."""
+
+    plan_key: str | None
+    """Plan key (human-readable Lumenaza identifier, e.g. ``"dynamic-pulse"``)."""
+
+    product_id: str | None
+    """Product UUID."""
+
+    product_key: str | None
+    """Product key (human-readable product identifier)."""
 
     price_guarantee_value: float | None
     """Guaranteed price value (DYNAMIC_PULSE only)."""
@@ -208,6 +233,10 @@ class Subscription:
             country_code=data.get("countryCode"),
             electricity_contract_number=data.get("electricityContractNumber"),
             market_location_id=data.get("marketLocationId"),
+            plan_id=data.get("planId"),
+            plan_key=data.get("planKey"),
+            product_id=data.get("productId"),
+            product_key=data.get("productKey"),
             price_guarantee_value=data.get("priceGuaranteeValue"),
             price_guarantee_unit=data.get("priceGuaranteeUnit"),
             price_guarantee_version=data.get("priceGuaranteeVersion"),
@@ -224,7 +253,7 @@ class SubscriptionsList:
     """All customer subscriptions with pagination metadata.
 
     Returned by :meth:`~onekommafive.System.get_subscriptions`
-    (``GET /api/v1/customers/{cid}/subscriptions`` on the
+    (``GET /api/v4/customers/{cid}/subscriptions`` on the
     ``customer-identity`` host).
     """
 
@@ -232,6 +261,8 @@ class SubscriptionsList:
     """Individual contracts (usually one per service type)."""
 
     total_items: int
+    """Total contracts available; ``0`` on responses that omit pagination."""
+
     page_index: int
     page_size: int
     total_pages: int
